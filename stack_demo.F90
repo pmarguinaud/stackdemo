@@ -2,7 +2,9 @@ PROGRAM STACK_DEMO
 
 ! Demonstrator: extensible GPU stack (STACK_MOD) + CUDA graph + CUDA-aware MPI, 2 ranks.
 !
-! 1. A, B and R are allocated on the stack; B and R cross chunk boundaries (each spans two
+! 0. A series of arrays of other sizes is allocated on the stack, filled on the GPU, then freed
+!    (LIFO): the stack maps 5 chunks, which it keeps for the next allocations.
+! 1. A, B and R are allocated on the stack, in memory already mapped by step 0; B and R cross chunk boundaries (each spans two
 !    physical allocations).
 ! 2. Two OpenACC kernels working on A and B are captured, on the CUDA stream of OpenACC queue 1,
 !    into a CUDA graph, which is instantiated once.
@@ -92,11 +94,19 @@ INTEGER, PARAMETER :: IQ = 1                     ! OpenACC queue whose stream is
 ! Sizes in elements (REAL, 4 bytes); the stack maps 64 MiB chunks
 INTEGER, PARAMETER :: NA = 15000000              ! [  0.0,  57.2) MiB
 INTEGER, PARAMETER :: NB = 16000000              ! [ 57.2, 118.3) MiB: crosses 64 MiB
-INTEGER, PARAMETER :: NBIG = 50000000            ! [179.4, 370.1) MiB: stack growth
+INTEGER, PARAMETER :: NBIG = 50000000            ! [179.4, 370.1) MiB: stack growth beyond 320 MiB
                                                  ! R  [118.3, 179.4) MiB: crosses 128 MiB
                                                  ! R2 [370.1, 431.1) MiB: crosses 384 MiB
+! Step 0: 282 MiB in all, so 5 chunks (320 MiB) mapped
+INTEGER, PARAMETER :: NW = 5
+INTEGER, PARAMETER :: NWSIZE (NW) = [9000000, 23500000, 4100000, 31000000, 6300000]
 
+TYPE TPTR
+  REAL, POINTER :: P (:)
+END TYPE
+TYPE (TPTR) :: W (NW)
 REAL, POINTER :: A (:), B (:), R (:), BIG (:), R2 (:)
+INTEGER :: K
 TYPE (C_PTR) :: STREAM, GRAPH, EXEC
 INTEGER (C_SIZE_T) :: INODES
 INTEGER :: IRANK, ISIZE, IPEER, ILOCAL, IERR, IREP, NREP, J, NBAD, NBADALL
@@ -117,6 +127,15 @@ CALL GET_ENVIRONMENT_VARIABLE ('OMPI_COMM_WORLD_LOCAL_RANK', CLOCAL)
 ILOCAL = 0
 IF (CLOCAL /= '') READ (CLOCAL, *) ILOCAL
 CALL ACC_SET_DEVICE_NUM (MOD (ILOCAL, ACC_GET_NUM_DEVICES (ACC_DEVICE_NVIDIA)), ACC_DEVICE_NVIDIA)
+
+CALL SAY ('=== 0. allocate a series of arrays, fill them, free them')
+DO K = 1, NW
+  CALL STACK_ALLOC (W (K)%P, NWSIZE (K))
+  CALL FILL (W (K)%P, NWSIZE (K), REAL (K))
+ENDDO
+DO K = NW, 1, -1
+  CALL STACK_FREE (W (K)%P)
+ENDDO
 
 CALL SAY ('=== 1. allocate A, B, R on the stack')
 CALL STACK_ALLOC (A, NA)
@@ -192,6 +211,23 @@ IF (IRANK == 0) PRINT '(A)', 'DEMO DONE'
 CALL MPI_FINALIZE (IERR)
 
 CONTAINS
+
+SUBROUTINE FILL (X, N, V)
+
+! X = V on the GPU
+
+INTEGER, INTENT (IN) :: N
+REAL :: X (N)
+REAL, INTENT (IN) :: V
+
+INTEGER :: JJ
+
+!$ACC PARALLEL LOOP PRESENT (X)
+DO JJ = 1, N
+  X (JJ) = V
+ENDDO
+
+END SUBROUTINE
 
 SUBROUTINE EXCHANGE (S, RR, N)
 

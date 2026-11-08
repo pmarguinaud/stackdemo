@@ -2,19 +2,18 @@ MODULE STACK_MOD
 
 ! A simple extensible stack for GPU memory (OpenACC, CUDA driver VMM API).
 !
-! Copy of simplestack/stack_mod.F90 for the MPI + CUDA graph demonstrator, with three changes:
+! Copy of simplestack/stack_mod.F90 for the MPI + CUDA graph demonstrator, with four changes:
 !   - chunks are created with gpuDirectRDMACapable = 1 (needed for GPUDirect RDMA with MPI);
 !   - STACK_ALLOC says when an array crosses a chunk boundary (two physical allocations);
-!   - LVERBOSE (public) switches the prints off, e.g. on all MPI ranks but one.
+!   - LVERBOSE (public) switches the prints off, e.g. on all MPI ranks but one;
+!   - no spacers: each chunk is a physical allocation of its own, which is enough for an array
+!     crossing a chunk boundary to span two physical allocations.
 !
 ! On the first STACK_ALLOC, a large range of device addresses (RESERVE bytes) is reserved; this
 ! costs no memory. Physical memory is mapped into the range on demand, CHUNK bytes at a time, when
 ! the top of the stack passes the end of the mapped memory. Addresses never change, and STACK_FREE
 ! keeps the chunks mapped, so the next allocations reuse them. STACK_FINAL releases everything.
-!
-! For testing, a SPACER of physical memory is allocated before each chunk and never used nor
-! released, so that two chunks next to each other in the stack are not next to each other in
-! physical memory. The addresses printed are virtual addresses, which are contiguous by design.
+! The addresses printed are virtual addresses, which are contiguous by design.
 !
 ! The arrays returned are host pointers into a host mirror of the range, and the whole range is
 ! declared to OpenACC once (acc_map_data), so that PRESENT (X) finds the device memory. The
@@ -33,7 +32,6 @@ LOGICAL :: LVERBOSE = .TRUE.                 ! print what the stack does
 
 INTEGER (C_SIZE_T), PARAMETER :: RESERVE = 16_C_SIZE_T * 1024**3  ! device address space reserved
 INTEGER (C_SIZE_T), PARAMETER :: CHUNK   = 64_C_SIZE_T * 1024**2  ! physical memory mapped at a time
-INTEGER (C_SIZE_T), PARAMETER :: SPACER  = 64_C_SIZE_T * 1024**2  ! lost memory between two chunks
 INTEGER (8),        PARAMETER :: ALIGN   = 32                     ! in elements: 128 bytes
 INTEGER,            PARAMETER :: MAXDEPTH = 1000                  ! maximum number of live arrays
 INTEGER (8),        PARAMETER :: RSIZE   = 4                      ! bytes per element (default REAL)
@@ -295,16 +293,12 @@ SUBROUTINE MAP_CHUNK
 
 TYPE (CUMEMALLOCATIONPROP) :: PROP
 TYPE (CUMEMACCESSDESC) :: DESC
-INTEGER (C_INT64_T) :: HANDLE, ISPACER
-INTEGER (C_SIZE_T) :: IFREE0, IFREE1, IFREE2, ITOTAL
+INTEGER (C_INT64_T) :: HANDLE
+INTEGER (C_SIZE_T) :: IFREE1, IFREE2, ITOTAL
 
 CALL SET_PROP (PROP)
 
-! Spacer: physical memory that is never mapped nor released (lost until the process exits)
-CALL CK (CUMEMGETINFO (IFREE0, ITOTAL), 'cuMemGetInfo')
-CALL CK (CUMEMCREATE (ISPACER, SPACER, PROP, 0_C_INT64_T), 'cuMemCreate of spacer (out of device memory?)')
 CALL CK (CUMEMGETINFO (IFREE1, ITOTAL), 'cuMemGetInfo')
-
 CALL CK (CUMEMCREATE (HANDLE, CHUNK, PROP, 0_C_INT64_T), 'cuMemCreate (out of device memory?)')
 CALL CK (CUMEMMAP (BASE + MAPPED, CHUNK, 0_C_SIZE_T, HANDLE, 0_C_INT64_T), 'cuMemMap')
 ! The mapping keeps the memory alive; the handle is no longer needed
@@ -317,8 +311,6 @@ CALL CK (CUMEMSETACCESS (BASE + MAPPED, CHUNK, DESC, 1_C_SIZE_T), 'cuMemSetAcces
 CALL CK (CUMEMGETINFO (IFREE2, ITOTAL), 'cuMemGetInfo')
 
 IF (LVERBOSE) THEN
-  PRINT '(A,F0.1,A,F0.1,A,F0.1,A)', 'STACK: spacer of ', MIB (SPACER), &
-      & ' MiB allocated (lost); device free memory ', MIB (IFREE0), ' -> ', MIB (IFREE1), ' MiB'
   PRINT '(A,F0.1,A,F0.1,A,F0.1,A)', 'STACK: chunk of ', MIB (CHUNK), &
       & ' MiB allocated; device free memory ', MIB (IFREE1), ' -> ', MIB (IFREE2), ' MiB'
   PRINT '(A,F0.1,A,F0.1,A,Z0,A,Z0,A,F0.1,A)', 'STACK: mapped ', MIB (CHUNK), &

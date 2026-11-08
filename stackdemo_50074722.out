@@ -1,0 +1,131 @@
+[2026-11-08T13:45:30.495] error: argos:slurm_spank_task_init: get_env_var: cannot get SLURM_ARGOS_SPANK_OPT from job(50074722) environment (No such environment variable)
+[2026-11-08T13:45:30.496] error: argos:slurm_spank_task_init: get_env_var: cannot get SLURM_ARGOS_SPANK_OPT_DEFAULT from job(50074722) environment (No such environment variable)
+[2026-11-08T13:45:30.496] error: argos:slurm_spank_task_init: get_env_var: cannot get SLURM_ARGOS_FASTIO_SPANK_OPT from job(50074722) environment (No such environment variable)
+[ECMWF-INFO -ecprofile] /bin/bash NON_INTERACTIVE on ag6-403 at 20261108_134531.093, PID: 4000295, JOBID: 50074722
+[ECMWF-INFO -ecprofile] $SCRATCH=/ec/res4/scratch/sor
+[ECMWF-INFO -ecprofile] $PERM=/perm/sor
+[ECMWF-INFO -ecprofile] $HPCPERM=/ec/res4/hpcperm/sor
+[ECMWF-INFO -ecprofile] $TMPDIR=/ssd/tmpdirs/sor.50074722
+[ECMWF-INFO -ecprofile] $SCRATCHDIR=/ec/res4/scratchdir/sor/2/50074722
+=== build
++ mpif90 -O2 -acc=gpu -gpu=cc90 -Minfo=accel -module build_50074722 -c stack_mod.F90 -o build_50074722/stack_mod.o
++ mpif90 -O2 -acc=gpu -gpu=cc90 -Minfo=accel -module build_50074722 -c stack_demo.F90 -o build_50074722/stack_demo.o
+stack_demo:
+    145, Generating present(a(:))
+         Generating NVIDIA GPU code
+        146, !$acc loop gang, vector(128) ! blockidx%x threadidx%x
+    149, Generating present(b(:))
+         Generating NVIDIA GPU code
+        150, !$acc loop gang, vector(128) ! blockidx%x threadidx%x
+    150, Generating implicit firstprivate(irank)
+    159, Generating present(a(:))
+         Generating NVIDIA GPU code
+        160, !$acc loop gang, vector(128) ! blockidx%x threadidx%x
+    163, Generating present(b(:))
+         Generating NVIDIA GPU code
+        164, !$acc loop gang, vector(128) ! blockidx%x threadidx%x
+    185, Generating present(big(:))
+         Generating NVIDIA GPU code
+        186, !$acc loop gang, vector(128) ! blockidx%x threadidx%x
+fill:
+    225, Generating present(x(:))
+         Generating implicit firstprivate(n)
+         Generating NVIDIA GPU code
+        226, !$acc loop gang, vector(128) ! blockidx%x threadidx%x
+    226, Generating implicit firstprivate(v)
+check:
+    256, Generating update self(rr(:),aa(:))
++ mpif90 -acc=gpu -gpu=cc90 build_50074722/stack_mod.o build_50074722/stack_demo.o -o build_50074722/stack_demo -L/usr/local/apps/nvidia/26.1/Linux_aarch64/26.1/cuda/13.1/lib64 -lcudart -L/usr/local/apps/nvidia/26.1/Linux_aarch64/26.1/cuda/13.1/lib64/stubs -lcuda
++ set +x
+=== run on ag6-403 ag6-411 
+=== 0. allocate a series of arrays, fill them, free them
+STACK_INIT: device 0, reserved 16384.0 MiB of addresses at 0x340000000, chunk 64.0 MiB, granularity 2.0 MiB
+STACK: chunk of 64.0 MiB allocated; device free memory 96791.9 -> 96727.9 MiB
+STACK: mapped 64.0 MiB of device memory at offset 0.0 MiB (device 0x340000000 to 0x343FFFFFF); mapped now 64.0 MiB
+STACK_ALLOC: 9000000 elements (34.3 MiB) at offset 0 (device 0x340000000); used 34.3 MiB, mapped 64.0 MiB
+STACK: chunk of 64.0 MiB allocated; device free memory 96727.9 -> 96663.9 MiB
+STACK: mapped 64.0 MiB of device memory at offset 64.0 MiB (device 0x344000000 to 0x347FFFFFF); mapped now 128.0 MiB
+STACK_ALLOC: 23500000 elements (89.6 MiB) at offset 36000000 (device 0x342255100); used 124.0 MiB, mapped 128.0 MiB
+STACK_ALLOC:   this array crosses the chunk boundary at 64.0 MiB (two physical allocations)
+STACK: chunk of 64.0 MiB allocated; device free memory 96663.9 -> 96599.9 MiB
+STACK: mapped 64.0 MiB of device memory at offset 128.0 MiB (device 0x348000000 to 0x34BFFFFFF); mapped now 192.0 MiB
+STACK_ALLOC: 4100000 elements (15.6 MiB) at offset 130000000 (device 0x347BFA480); used 139.6 MiB, mapped 192.0 MiB
+STACK_ALLOC:   this array crosses the chunk boundary at 128.0 MiB (two physical allocations)
+STACK: chunk of 64.0 MiB allocated; device free memory 96599.9 -> 96535.9 MiB
+STACK: mapped 64.0 MiB of device memory at offset 192.0 MiB (device 0x34C000000 to 0x34FFFFFFF); mapped now 256.0 MiB
+STACK: chunk of 64.0 MiB allocated; device free memory 96535.9 -> 96471.9 MiB
+STACK: mapped 64.0 MiB of device memory at offset 256.0 MiB (device 0x350000000 to 0x353FFFFFF); mapped now 320.0 MiB
+STACK_ALLOC: 31000000 elements (118.3 MiB) at offset 146400000 (device 0x348B9E300); used 257.9 MiB, mapped 320.0 MiB
+STACK_ALLOC:   this array crosses the chunk boundary at 256.0 MiB (two physical allocations)
+STACK_ALLOC: 6300000 elements (24.0 MiB) at offset 270400000 (device 0x3501DFA00); used 281.9 MiB, mapped 320.0 MiB
+STACK_FREE: 6300000 elements; used 257.9 MiB, mapped 320.0 MiB (kept)
+STACK_FREE: 31000000 elements; used 139.6 MiB, mapped 320.0 MiB (kept)
+STACK_FREE: 4100000 elements; used 124.0 MiB, mapped 320.0 MiB (kept)
+STACK_FREE: 23500000 elements; used 34.3 MiB, mapped 320.0 MiB (kept)
+STACK_FREE: 9000000 elements; used 0.0 MiB, mapped 320.0 MiB (kept)
+=== 1. allocate A, B, R on the stack
+STACK_ALLOC: 15000000 elements (57.2 MiB) at offset 0 (device 0x340000000); used 57.2 MiB, mapped 320.0 MiB
+STACK_ALLOC: 16000000 elements (61.0 MiB) at offset 60000000 (device 0x343938700); used 118.3 MiB, mapped 320.0 MiB
+STACK_ALLOC:   this array crosses the chunk boundary at 64.0 MiB (two physical allocations)
+STACK_ALLOC: 16000000 elements (61.0 MiB) at offset 124000000 (device 0x347641700); used 179.3 MiB, mapped 320.0 MiB
+STACK_ALLOC:   this array crosses the chunk boundary at 128.0 MiB (two physical allocations)
+=== 2. capture a CUDA graph on the stream of OpenACC queue 1
+graph captured: 2 node(s) (A = A + 1, B = B + 1)
+=== 3. replay the graph twice, exchange B into R
+CHECK after 2 replays: rank 0 wrong values in A 0, in received buffer 0; all ranks: OK   
+=== 4. grow the stack: BIG, then R2
+STACK: chunk of 64.0 MiB allocated; device free memory 96469.9 -> 96405.9 MiB
+STACK: mapped 64.0 MiB of device memory at offset 320.0 MiB (device 0x354000000 to 0x357FFFFFF); mapped now 384.0 MiB
+STACK_ALLOC: 50000000 elements (190.7 MiB) at offset 188000000 (device 0x34B34A700); used 370.0 MiB, mapped 384.0 MiB
+STACK_ALLOC:   this array crosses the chunk boundary at 320.0 MiB (two physical allocations)
+STACK: chunk of 64.0 MiB allocated; device free memory 96405.9 -> 96341.9 MiB
+STACK: mapped 64.0 MiB of device memory at offset 384.0 MiB (device 0x358000000 to 0x35BFFFFFF); mapped now 448.0 MiB
+STACK_ALLOC: 16000000 elements (61.0 MiB) at offset 388000000 (device 0x357206900); used 431.1 MiB, mapped 448.0 MiB
+STACK_ALLOC:   this array crosses the chunk boundary at 384.0 MiB (two physical allocations)
+=== 5. replay the same graph 3 times, exchange B into R2
+CHECK after 5 replays: rank 0 wrong values in A 0, in received buffer 0; all ranks: OK   
+=== 6. release
+STACK_FREE: 16000000 elements; used 370.0 MiB, mapped 448.0 MiB (kept)
+STACK_FREE: 50000000 elements; used 179.3 MiB, mapped 448.0 MiB (kept)
+STACK_FREE: 16000000 elements; used 118.3 MiB, mapped 448.0 MiB (kept)
+STACK_FREE: 16000000 elements; used 57.2 MiB, mapped 448.0 MiB (kept)
+STACK_FREE: 15000000 elements; used 0.0 MiB, mapped 448.0 MiB (kept)
+STACK_FINAL: unmapped 64.0 MiB of device memory (device 0x340000000 to 0x343FFFFFF)
+STACK_FINAL: unmapped 64.0 MiB of device memory (device 0x344000000 to 0x347FFFFFF)
+STACK_FINAL: unmapped 64.0 MiB of device memory (device 0x348000000 to 0x34BFFFFFF)
+STACK_FINAL: unmapped 64.0 MiB of device memory (device 0x34C000000 to 0x34FFFFFFF)
+STACK_FINAL: unmapped 64.0 MiB of device memory (device 0x350000000 to 0x353FFFFFF)
+STACK_FINAL: unmapped 64.0 MiB of device memory (device 0x354000000 to 0x357FFFFFF)
+STACK_FINAL: unmapped 64.0 MiB of device memory (device 0x358000000 to 0x35BFFFFFF)
+STACK_FINAL: released 448.0 MiB of device memory and 16384.0 MiB of addresses
+DEMO DONE
+mpirun exit code: 0
+[2026-11-08T13:45:37.900] error: argos:slurm_spank_task_exit: get_env_var: cannot get SLURM_ARGOS_SPANK_OPT from job(50074722) environment (No such environment variable)
+[2026-11-08T13:45:37.901] error: argos:slurm_spank_task_exit: get_env_var: cannot get SLURM_ARGOS_SPANK_OPT_DEFAULT from job(50074722) environment (No such environment variable)
+[ECMWF-INFO -ecepilog] ----------------------------------------------------------------------------------------------------
+[ECMWF-INFO -ecepilog] This is the ECMWF job Epilogue
+[ECMWF-INFO -ecepilog] +++ Please report issues using the Support portal +++
+[ECMWF-INFO -ecepilog] +++ https://support.ecmwf.int                     +++
+[ECMWF-INFO -ecepilog] ----------------------------------------------------------------------------------------------------
+[ECMWF-INFO -ecepilog] Run at 2026-11-08T13:45:39 on ag
+[ECMWF-INFO -ecepilog] JobName                   : stackdemo
+[ECMWF-INFO -ecepilog] JobID                     : 50074722
+[ECMWF-INFO -ecepilog] Submit                    : 2026-11-08T13:38:18
+[ECMWF-INFO -ecepilog] Start                     : 2026-11-08T13:45:25
+[ECMWF-INFO -ecepilog] End                       : 2026-11-08T13:45:39
+[ECMWF-INFO -ecepilog] QueuedTime                : 427.0
+[ECMWF-INFO -ecepilog] ElapsedRaw                : 14
+[ECMWF-INFO -ecepilog] ExitCode                  : 0:0
+[ECMWF-INFO -ecepilog] DerivedExitCode           : 0:0
+[ECMWF-INFO -ecepilog] State                     : COMPLETED
+[ECMWF-INFO -ecepilog] Account                   : frgmpmod
+[ECMWF-INFO -ecepilog] QOS                       : ng
+[ECMWF-INFO -ecepilog] User                      : sor
+[ECMWF-INFO -ecepilog] StdOut                    : /nfs/dh2_01_perm_b/sor/gpu_vmm_doublestack/stackdemo/stackdemo_50074722.out
+[ECMWF-INFO -ecepilog] StdErr                    : /nfs/dh2_01_perm_b/sor/gpu_vmm_doublestack/stackdemo/stackdemo_50074722.out
+[ECMWF-INFO -ecepilog] NNodes                    : 2
+[ECMWF-INFO -ecepilog] NCPUS                     : 16
+[ECMWF-INFO -ecepilog] SBU                       : 0.531
+[ECMWF-INFO -ecepilog] jobtag                    : sor-stackdemo-2x16-/nfs/dh2_01_perm_b/sor/gpu_vmm_doublestack/stackdemo/stackdemo__JOBID_.out
+[ECMWF-INFO -ecepilog] ----------------------------------------------------------------------------------------------------
+
