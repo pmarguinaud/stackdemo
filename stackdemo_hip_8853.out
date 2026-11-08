@@ -1,0 +1,208 @@
+=== versions
+AMD flang version 24.0.0git (https://github.com/ROCm/llvm-project.git 3ba19712e9fbf709f6c93d33394211ed4eeec8a7)
+Open MPI v5.0.11
+# Library version: 1.22.0
+# Library path: /home/software/mpi/ucx/1.22.0/lib/libucs.so.0
+# Memory domain: rocm_cpy
+# Memory domain: rocm_ipc
+#      Transport: rocm_copy
+#      Transport: rocm_ipc
+SLURM ROCR_VISIBLE_DEVICES=0,1 on electra018
+=== build
++ for C in 64 1024
++ mpifort -O2 -fopenmp --offload-arch=gfx90a -DSTACK_CHUNK_MIB=64 -module-dir build_hip_8853/c64 -c stack_mod_hip.F90 -o build_hip_8853/c64/stack_mod_hip.o
++ mpifort -O2 -fopenmp --offload-arch=gfx90a -module-dir build_hip_8853/c64 -c stack_demo_hip.F90 -o build_hip_8853/c64/stack_demo_hip.o
++ mpifort -O2 -fopenmp --offload-arch=gfx90a build_hip_8853/c64/stack_mod_hip.o build_hip_8853/c64/stack_demo_hip.o -L/home/software/compilers/afar/therock-afar-24.3.0-multiarch-10.1.0-592954c/lib -lamdhip64 -o build_hip_8853/stack_demo_hip_c64
++ for C in 64 1024
++ mpifort -O2 -fopenmp --offload-arch=gfx90a -DSTACK_CHUNK_MIB=1024 -module-dir build_hip_8853/c1024 -c stack_mod_hip.F90 -o build_hip_8853/c1024/stack_mod_hip.o
++ mpifort -O2 -fopenmp --offload-arch=gfx90a -module-dir build_hip_8853/c1024 -c stack_demo_hip.F90 -o build_hip_8853/c1024/stack_demo_hip.o
++ mpifort -O2 -fopenmp --offload-arch=gfx90a build_hip_8853/c1024/stack_mod_hip.o build_hip_8853/c1024/stack_demo_hip.o -L/home/software/compilers/afar/therock-afar-24.3.0-multiarch-10.1.0-592954c/lib -lamdhip64 -o build_hip_8853/stack_demo_hip_c1024
++ amdclang -D__HIP_PLATFORM_AMD__ -I/home/software/compilers/afar/therock-afar-24.3.0-multiarch-10.1.0-592954c/include hip/hip_layout_check.c -o build_hip_8853/layout_c
++ amdflang -O2 -fopenmp --offload-arch=gfx90a -module-dir build_hip_8853/c64 hip/hip_layout_check.F90 build_hip_8853/c64/stack_mod_hip.o -L/home/software/compilers/afar/therock-afar-24.3.0-multiarch-10.1.0-592954c/lib -lamdhip64 -o build_hip_8853/layout_f
++ set +x
+=== HIP layout check (C vs Fortran)
+size hipMemLocation 8
+offset hipMemLocation%type 0
+offset hipMemLocation%id 4
+size hipMemAllocationProp 32
+offset hipMemAllocationProp%type 0
+offset hipMemAllocationProp%requestedHandleTypes 4
+offset hipMemAllocationProp%location 8
+offset hipMemAllocationProp%win32HandleMetaData 16
+offset hipMemAllocationProp%allocFlags.compressionType 24
+offset hipMemAllocationProp%allocFlags.gpuDirectRDMACapable 25
+offset hipMemAllocationProp%allocFlags.usage 26
+size hipMemAccessDesc 12
+offset hipMemAccessDesc%location 0
+offset hipMemAccessDesc%flags 8
+enum hipMemAllocationTypePinned 1
+enum hipMemLocationTypeDevice 1
+enum hipMemAccessFlagsProtReadWrite 3
+enum hipMemAllocationGranularityMinimum 0
+enum hipDeviceAttributeVirtualMemoryManagementSupported 89
+LAYOUT CHECK: OK
+=== run with CHUNK = 1024 MiB
+dlerror: libnvidia-opencl.so.1: cannot open shared object file: No such file or directory
+rank 1: device 1 of 2 OpenMP devices
+rank 0: device 0 of 2 OpenMP devices
+=== 0. allocate a series of arrays, fill them, free them
+STACK_INIT: device 0, reserved 16384.0 MiB of addresses at 0x154F1FE00000, chunk 1024.0 MiB, granularity 4.0 KiB
+STACK: chunk of 1024.0 MiB allocated; device free memory 65112.0 -> 64088.0 MiB
+STACK: mapped 1024.0 MiB of device memory at offset .0 MiB (device 0x154F1FE00000 to 0x154F5FDFFFFF); mapped now 1024.0 MiB
+STACK_ALLOC: 9000000 elements (34.3 MiB) at offset 0 (device 0x154F1FE00000); used 34.3 MiB, mapped 1024.0 MiB
+STACK_ALLOC: 23500000 elements (89.6 MiB) at offset 36000000 (device 0x154F22055100); used 124.0 MiB, mapped 1024.0 MiB
+STACK_ALLOC: 4100000 elements (15.6 MiB) at offset 130000000 (device 0x154F279FA480); used 139.6 MiB, mapped 1024.0 MiB
+STACK_ALLOC: 31000000 elements (118.3 MiB) at offset 146400000 (device 0x154F2899E300); used 257.9 MiB, mapped 1024.0 MiB
+STACK_ALLOC: 6300000 elements (24.0 MiB) at offset 270400000 (device 0x154F2FFDFA00); used 281.9 MiB, mapped 1024.0 MiB
+STACK_FREE: 6300000 elements; used 257.9 MiB, mapped 1024.0 MiB (kept)
+STACK_FREE: 31000000 elements; used 139.6 MiB, mapped 1024.0 MiB (kept)
+STACK_FREE: 4100000 elements; used 124.0 MiB, mapped 1024.0 MiB (kept)
+STACK_FREE: 23500000 elements; used 34.3 MiB, mapped 1024.0 MiB (kept)
+STACK_FREE: 9000000 elements; used .0 MiB, mapped 1024.0 MiB (kept)
+=== 1. allocate A, B, R on the stack
+STACK_ALLOC: 15000000 elements (57.2 MiB) at offset 0 (device 0x154F1FE00000); used 57.2 MiB, mapped 1024.0 MiB
+STACK_ALLOC: 16000000 elements (61.0 MiB) at offset 60000000 (device 0x154F23738700); used 118.3 MiB, mapped 1024.0 MiB
+STACK_ALLOC: 16000000 elements (61.0 MiB) at offset 124000000 (device 0x154F27441700); used 179.3 MiB, mapped 1024.0 MiB
+=== 2. capture a HIP graph of two OpenMP target kernels (NOWAIT)
+interop foreign runtime id (-1: no interop object) -1; capture stream: hipStreamCreate                
+graph captured: 0 node(s) (A = A + 1, B = B + 1)
+GRAPH NOT CAPTURED: the OpenMP kernels did not go through the HIP stream; replays below launch the two OpenMP kernels again
+=== 3. replay the graph twice, exchange B into R
+[electra018:1094211] *** Process received signal ***
+[electra018:1094211] Signal: Segmentation fault (11)
+[electra018:1094211] Signal code: Invalid permissions (2)
+[electra018:1094211] Failing at address: 0x154f23738720
+[electra018:1094210] *** Process received signal ***
+[electra018:1094210] Signal: Segmentation fault (11)
+[electra018:1094210] Signal code: Invalid permissions (2)
+[electra018:1094210] Failing at address: 0x154f23738720
+[electra018:1094211] [ 0] /lib/x86_64-linux-gnu/libc.so.6(+0x42520)[0x155552e42520]
+[electra018:1094211] [ 1] /home/software/mpi/ucx/1.22.0/lib/libucs.so.0(ucs_x86_nt_buffer_transfer+0x40c)[0x15555188c6dc]
+[electra018:1094211] [ 2] /home/software/mpi/ucx/1.22.0/lib/libucp.so.0(+0x8e390)[0x15555197c390]
+[electra018:1094211] [ 3] /home/software/mpi/ucx/1.22.0/lib/libuct.so.0(uct_mm_ep_am_bcopy+0x172)[0x155551c92a22]
+[electra018:1094211] [ 4] /home/software/mpi/ucx/1.22.0/lib/libucp.so.0(+0x8e991)[0x15555197c991]
+[electra018:1094211] [ 5] /home/software/mpi/ucx/1.22.0/lib/libucp.so.0(ucp_proto_rndv_send_start+0x57)[0x15555197aef7]
+[electra018:1094211] [ 6] /home/software/mpi/ucx/1.22.0/lib/libucp.so.0(ucp_proto_rndv_handle_rtr+0x1af)[0x15555197b0ff]
+[electra018:1094211] [ 7] /home/software/mpi/ucx/1.22.0/lib/libuct.so.0(+0x1c52a)[0x155551c9052a]
+[electra018:1094211] [ 8] /home/software/mpi/ucx/1.22.0/lib/libucp.so.0(ucp_worker_progress+0x5a)[0x15555194bcaa]
+[electra018:1094211] [ 9] /home/software/mpi/openmpi/afar-24.3.0/5.0.11_ucx1.22.0_ucc1.9.0_rocm7.2.2/lib/libmpi.so.40(mca_pml_ucx_send+0x34f)[0x15555385515f]
+[electra018:1094210] [ 0] /lib/x86_64-linux-gnu/libc.so.6(+0x42520)[0x155552e42520]
+[electra018:1094210] [ 1] /home/software/mpi/ucx/1.22.0/lib/libucs.so.0(ucs_x86_nt_buffer_transfer+0x40c)[0x15555188c6dc]
+[electra018:1094211] [10] /home/software/mpi/openmpi/afar-24.3.0/5.0.11_ucx1.22.0_ucc1.9.0_rocm7.2.2/lib/libmpi.so.40(PMPI_Sendrecv+0x2b9)[0x155553721c99]
+[electra018:1094210] [ 2] /home/software/mpi/ucx/1.22.0/lib/libucp.so.0(+0x8e390)[0x15555197c390]
+[electra018:1094210] [ 3] /home/software/mpi/ucx/1.22.0/lib/libuct.so.0(uct_mm_ep_am_bcopy+0x172)[0x155551c92a22]
+[electra018:1094210] [ 4] /home/software/mpi/ucx/1.22.0/lib/libucp.so.0(+0x8e991)[0x15555197c991]
+[electra018:1094210] [ 5] /home/software/mpi/ucx/1.22.0/lib/libucp.so.0(ucp_proto_rndv_send_start+0x57)[0x15555197aef7]
+[electra018:1094210] [ 6] /home/software/mpi/ucx/1.22.0/lib/libucp.so.0(ucp_proto_rndv_handle_rtr+0x1af)[0x15555197b0ff]
+[electra018:1094210] [ 7] /home/software/mpi/ucx/1.22.0/lib/libuct.so.0(+0x1c52a)[0x155551c9052a]
+[electra018:1094211] [11] /home/software/mpi/openmpi/afar-24.3.0/5.0.11_ucx1.22.0_ucc1.9.0_rocm7.2.2/lib/libmpi_mpifh.so.40(mpi_sendrecv_+0xa0)[0x15555398f540]
+[electra018:1094211] [12] ./build_hip_8853/stack_demo_hip_c1024(+0x2a0e0)[0x55555557e0e0]
+[electra018:1094211] [13] ./build_hip_8853/stack_demo_hip_c1024(+0x2bced)[0x55555557fced]
+[electra018:1094210] [ 8] /home/software/mpi/ucx/1.22.0/lib/libucp.so.0(ucp_worker_progress+0x5a)[0x15555194bcaa]
+[electra018:1094211] [14] /lib/x86_64-linux-gnu/libc.so.6(+0x29d90)[0x155552e29d90]
+[electra018:1094210] [ 9] /home/software/mpi/openmpi/afar-24.3.0/5.0.11_ucx1.22.0_ucc1.9.0_rocm7.2.2/lib/libmpi.so.40(mca_pml_ucx_send+0x34f)[0x15555385515f]
+[electra018:1094211] [15] /lib/x86_64-linux-gnu/libc.so.6(__libc_start_main+0x80)[0x155552e29e40]
+[electra018:1094211] [16] ./build_hip_8853/stack_demo_hip_c1024(+0x27155)[0x55555557b155]
+[electra018:1094211] *** End of error message ***
+[electra018:1094210] [10] /home/software/mpi/openmpi/afar-24.3.0/5.0.11_ucx1.22.0_ucc1.9.0_rocm7.2.2/lib/libmpi.so.40(PMPI_Sendrecv+0x2b9)[0x155553721c99]
+[electra018:1094210] [11] /home/software/mpi/openmpi/afar-24.3.0/5.0.11_ucx1.22.0_ucc1.9.0_rocm7.2.2/lib/libmpi_mpifh.so.40(mpi_sendrecv_+0xa0)[0x15555398f540]
+[electra018:1094210] [12] ./build_hip_8853/stack_demo_hip_c1024(+0x2a0e0)[0x55555557e0e0]
+[electra018:1094210] [13] ./build_hip_8853/stack_demo_hip_c1024(+0x2bced)[0x55555557fced]
+[electra018:1094210] [14] /lib/x86_64-linux-gnu/libc.so.6(+0x29d90)[0x155552e29d90]
+[electra018:1094210] [15] /lib/x86_64-linux-gnu/libc.so.6(__libc_start_main+0x80)[0x155552e29e40]
+[electra018:1094210] [16] ./build_hip_8853/stack_demo_hip_c1024(+0x27155)[0x55555557b155]
+[electra018:1094210] *** End of error message ***
+--------------------------------------------------------------------------
+prterun noticed that process rank 1 with PID 1094211 on node electra018 exited on
+signal 11 (Segmentation fault).
+--------------------------------------------------------------------------
+mpirun exit code (CHUNK = 1024 MiB): 139
+=== run with CHUNK = 64 MiB
+dlerror: libnvidia-opencl.so.1: cannot open shared object file: No such file or directory
+rank 1: device 1 of 2 OpenMP devices
+rank 0: device 0 of 2 OpenMP devices
+=== 0. allocate a series of arrays, fill them, free them
+STACK_INIT: device 0, reserved 16384.0 MiB of addresses at 0x154F1FE00000, chunk 64.0 MiB, granularity 4.0 KiB
+STACK: chunk of 64.0 MiB allocated; device free memory 65112.0 -> 65048.0 MiB
+STACK: mapped 64.0 MiB of device memory at offset .0 MiB (device 0x154F1FE00000 to 0x154F23DFFFFF); mapped now 64.0 MiB
+STACK_ALLOC: 9000000 elements (34.3 MiB) at offset 0 (device 0x154F1FE00000); used 34.3 MiB, mapped 64.0 MiB
+STACK: chunk of 64.0 MiB allocated; device free memory 65048.0 -> 64984.0 MiB
+STACK: mapped 64.0 MiB of device memory at offset 64.0 MiB (device 0x154F23E00000 to 0x154F27DFFFFF); mapped now 128.0 MiB
+STACK_ALLOC: 23500000 elements (89.6 MiB) at offset 36000000 (device 0x154F22055100); used 124.0 MiB, mapped 128.0 MiB
+STACK_ALLOC:   this array crosses the chunk boundary at 64.0 MiB (two physical allocations)
+STACK: chunk of 64.0 MiB allocated; device free memory 64984.0 -> 64920.0 MiB
+STACK: mapped 64.0 MiB of device memory at offset 128.0 MiB (device 0x154F27E00000 to 0x154F2BDFFFFF); mapped now 192.0 MiB
+STACK_ALLOC: 4100000 elements (15.6 MiB) at offset 130000000 (device 0x154F279FA480); used 139.6 MiB, mapped 192.0 MiB
+STACK_ALLOC:   this array crosses the chunk boundary at 128.0 MiB (two physical allocations)
+STACK: chunk of 64.0 MiB allocated; device free memory 64920.0 -> 64856.0 MiB
+STACK: mapped 64.0 MiB of device memory at offset 192.0 MiB (device 0x154F2BE00000 to 0x154F2FDFFFFF); mapped now 256.0 MiB
+STACK: chunk of 64.0 MiB allocated; device free memory 64856.0 -> 64792.0 MiB
+STACK: mapped 64.0 MiB of device memory at offset 256.0 MiB (device 0x154F2FE00000 to 0x154F33DFFFFF); mapped now 320.0 MiB
+STACK_ALLOC: 31000000 elements (118.3 MiB) at offset 146400000 (device 0x154F2899E300); used 257.9 MiB, mapped 320.0 MiB
+STACK_ALLOC:   this array crosses the chunk boundary at 256.0 MiB (two physical allocations)
+STACK_ALLOC: 6300000 elements (24.0 MiB) at offset 270400000 (device 0x154F2FFDFA00); used 281.9 MiB, mapped 320.0 MiB
+STACK_FREE: 6300000 elements; used 257.9 MiB, mapped 320.0 MiB (kept)
+STACK_FREE: 31000000 elements; used 139.6 MiB, mapped 320.0 MiB (kept)
+STACK_FREE: 4100000 elements; used 124.0 MiB, mapped 320.0 MiB (kept)
+STACK_FREE: 23500000 elements; used 34.3 MiB, mapped 320.0 MiB (kept)
+STACK_FREE: 9000000 elements; used .0 MiB, mapped 320.0 MiB (kept)
+=== 1. allocate A, B, R on the stack
+STACK_ALLOC: 15000000 elements (57.2 MiB) at offset 0 (device 0x154F1FE00000); used 57.2 MiB, mapped 320.0 MiB
+STACK_ALLOC: 16000000 elements (61.0 MiB) at offset 60000000 (device 0x154F23738700); used 118.3 MiB, mapped 320.0 MiB
+STACK_ALLOC:   this array crosses the chunk boundary at 64.0 MiB (two physical allocations)
+STACK_ALLOC: 16000000 elements (61.0 MiB) at offset 124000000 (device 0x154F27441700); used 179.3 MiB, mapped 320.0 MiB
+STACK_ALLOC:   this array crosses the chunk boundary at 128.0 MiB (two physical allocations)
+=== 2. capture a HIP graph of two OpenMP target kernels (NOWAIT)
+interop foreign runtime id (-1: no interop object) -1; capture stream: hipStreamCreate                
+graph captured: 0 node(s) (A = A + 1, B = B + 1)
+GRAPH NOT CAPTURED: the OpenMP kernels did not go through the HIP stream; replays below launch the two OpenMP kernels again
+=== 3. replay the graph twice, exchange B into R
+[electra018:1094263] *** Process received signal ***
+[electra018:1094263] Signal: Segmentation fault (11)
+[electra018:1094263] Signal code: Invalid permissions (2)
+[electra018:1094263] Failing at address: 0x154f23738720
+[electra018:1094262] *** Process received signal ***
+[electra018:1094262] Signal: Segmentation fault (11)
+[electra018:1094262] Signal code: Invalid permissions (2)
+[electra018:1094262] Failing at address: 0x154f23738720
+[electra018:1094262] [ 0] /lib/x86_64-linux-gnu/libc.so.6(+0x42520)[0x155552e42520]
+[electra018:1094263] [ 0] /lib/x86_64-linux-gnu/libc.so.6(+0x42520)[0x155552e42520]
+[electra018:1094263] [ 1] /home/software/mpi/ucx/1.22.0/lib/libucs.so.0(ucs_x86_nt_buffer_transfer+0x40c)[0x15555188c6dc]
+[electra018:1094262] [ 1] /home/software/mpi/ucx/1.22.0/lib/libucs.so.0(ucs_x86_nt_buffer_transfer+0x40c)[0x15555188c6dc]
+[electra018:1094262] [ 2] /home/software/mpi/ucx/1.22.0/lib/libucp.so.0(+0x8e390)[0x15555197c390]
+[electra018:1094263] [ 2] /home/software/mpi/ucx/1.22.0/lib/libucp.so.0(+0x8e390)[0x15555197c390]
+[electra018:1094262] [ 3] /home/software/mpi/ucx/1.22.0/lib/libuct.so.0(uct_mm_ep_am_bcopy+0x172)[0x155551c92a22]
+[electra018:1094263] [ 3] /home/software/mpi/ucx/1.22.0/lib/libuct.so.0(uct_mm_ep_am_bcopy+0x172)[0x155551c92a22]
+[electra018:1094263] [ 4] /home/software/mpi/ucx/1.22.0/lib/libucp.so.0(+0x8e991)[0x15555197c991]
+[electra018:1094262] [ 4] /home/software/mpi/ucx/1.22.0/lib/libucp.so.0(+0x8e991)[0x15555197c991]
+[electra018:1094262] [ 5] /home/software/mpi/ucx/1.22.0/lib/libucp.so.0(ucp_proto_rndv_send_start+0x57)[0x15555197aef7]
+[electra018:1094263] [ 5] /home/software/mpi/ucx/1.22.0/lib/libucp.so.0(ucp_proto_rndv_send_start+0x57)[0x15555197aef7]
+[electra018:1094263] [ 6] /home/software/mpi/ucx/1.22.0/lib/libucp.so.0(ucp_proto_rndv_handle_rtr+0x1af)[0x15555197b0ff]
+[electra018:1094262] [ 6] /home/software/mpi/ucx/1.22.0/lib/libucp.so.0(ucp_proto_rndv_handle_rtr+0x1af)[0x15555197b0ff]
+[electra018:1094262] [ 7] /home/software/mpi/ucx/1.22.0/lib/libuct.so.0(+0x1c52a)[0x155551c9052a]
+[electra018:1094263] [ 7] /home/software/mpi/ucx/1.22.0/lib/libuct.so.0(+0x1c52a)[0x155551c9052a]
+[electra018:1094262] [ 8] /home/software/mpi/ucx/1.22.0/lib/libucp.so.0(ucp_worker_progress+0x5a)[0x15555194bcaa]
+[electra018:1094263] [ 8] /home/software/mpi/ucx/1.22.0/lib/libucp.so.0(ucp_worker_progress+0x5a)[0x15555194bcaa]
+[electra018:1094262] [ 9] /home/software/mpi/openmpi/afar-24.3.0/5.0.11_ucx1.22.0_ucc1.9.0_rocm7.2.2/lib/libmpi.so.40(mca_pml_ucx_send+0x34f)[0x15555385515f]
+[electra018:1094263] [ 9] /home/software/mpi/openmpi/afar-24.3.0/5.0.11_ucx1.22.0_ucc1.9.0_rocm7.2.2/lib/libmpi.so.40(mca_pml_ucx_send+0x34f)[0x15555385515f]
+[electra018:1094262] [10] /home/software/mpi/openmpi/afar-24.3.0/5.0.11_ucx1.22.0_ucc1.9.0_rocm7.2.2/lib/libmpi.so.40(PMPI_Sendrecv+0x2b9)[0x155553721c99]
+[electra018:1094263] [10] /home/software/mpi/openmpi/afar-24.3.0/5.0.11_ucx1.22.0_ucc1.9.0_rocm7.2.2/lib/libmpi.so.40(PMPI_Sendrecv+0x2b9)[0x155553721c99]
+[electra018:1094263] [11] /home/software/mpi/openmpi/afar-24.3.0/5.0.11_ucx1.22.0_ucc1.9.0_rocm7.2.2/lib/libmpi_mpifh.so.40(mpi_sendrecv_+0xa0)[0x15555398f540]
+[electra018:1094263] [12] ./build_hip_8853/stack_demo_hip_c64(+0x2a0e0)[0x55555557e0e0]
+[electra018:1094263] [13] ./build_hip_8853/stack_demo_hip_c64(+0x2bced)[0x55555557fced]
+[electra018:1094262] [11] /home/software/mpi/openmpi/afar-24.3.0/5.0.11_ucx1.22.0_ucc1.9.0_rocm7.2.2/lib/libmpi_mpifh.so.40(mpi_sendrecv_+0xa0)[0x15555398f540]
+[electra018:1094262] [12] ./build_hip_8853/stack_demo_hip_c64(+0x2a0e0)[0x55555557e0e0]
+[electra018:1094262] [13] ./build_hip_8853/stack_demo_hip_c64(+0x2bced)[0x55555557fced]
+[electra018:1094263] [14] /lib/x86_64-linux-gnu/libc.so.6(+0x29d90)[0x155552e29d90]
+[electra018:1094262] [14] /lib/x86_64-linux-gnu/libc.so.6(+0x29d90)[0x155552e29d90]
+[electra018:1094263] [15] /lib/x86_64-linux-gnu/libc.so.6(__libc_start_main+0x80)[0x155552e29e40]
+[electra018:1094263] [16] ./build_hip_8853/stack_demo_hip_c64(+0x27155)[0x55555557b155]
+[electra018:1094263] *** End of error message ***
+[electra018:1094262] [15] /lib/x86_64-linux-gnu/libc.so.6(__libc_start_main+0x80)[0x155552e29e40]
+[electra018:1094262] [16] ./build_hip_8853/stack_demo_hip_c64(+0x27155)[0x55555557b155]
+[electra018:1094262] *** End of error message ***
+--------------------------------------------------------------------------
+prterun noticed that process rank 0 with PID 1094262 on node electra018 exited on
+signal 11 (Segmentation fault).
+--------------------------------------------------------------------------
+mpirun exit code (CHUNK = 64 MiB): 139

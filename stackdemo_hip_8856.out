@@ -1,0 +1,400 @@
+Loading openmpi/afar-24.3.0/5.0.11
+  Loading requirement: openmpi-rt/ucx
+=== versions
+AMD flang version 24.0.0git (https://github.com/ROCm/llvm-project.git 3ba19712e9fbf709f6c93d33394211ed4eeec8a7)
+Open MPI v5.0.11
+# Library version: 1.24.0
+# Library path: /home/marguina/ucx-vmm/install/lib/libucs.so.0
+# Memory domain: rocm_cpy
+# Memory domain: rocm_ipc
+#      Transport: rocm_copy
+#      Transport: rocm_ipc
+SLURM ROCR_VISIBLE_DEVICES=0,1 on electra018
+=== build
++ for C in 64 1024
++ mpifort -O2 -fopenmp --offload-arch=gfx90a -DSTACK_CHUNK_MIB=64 -module-dir build_hip_8856/c64 -c stack_mod_hip.F90 -o build_hip_8856/c64/stack_mod_hip.o
++ mpifort -O2 -fopenmp --offload-arch=gfx90a -module-dir build_hip_8856/c64 -c stack_demo_hip.F90 -o build_hip_8856/c64/stack_demo_hip.o
++ mpifort -O2 -fopenmp --offload-arch=gfx90a build_hip_8856/c64/stack_mod_hip.o build_hip_8856/c64/stack_demo_hip.o -L/home/software/compilers/afar/therock-afar-24.3.0-multiarch-10.1.0-592954c/lib -lamdhip64 -o build_hip_8856/stack_demo_hip_c64
++ for C in 64 1024
++ mpifort -O2 -fopenmp --offload-arch=gfx90a -DSTACK_CHUNK_MIB=1024 -module-dir build_hip_8856/c1024 -c stack_mod_hip.F90 -o build_hip_8856/c1024/stack_mod_hip.o
++ mpifort -O2 -fopenmp --offload-arch=gfx90a -module-dir build_hip_8856/c1024 -c stack_demo_hip.F90 -o build_hip_8856/c1024/stack_demo_hip.o
++ mpifort -O2 -fopenmp --offload-arch=gfx90a build_hip_8856/c1024/stack_mod_hip.o build_hip_8856/c1024/stack_demo_hip.o -L/home/software/compilers/afar/therock-afar-24.3.0-multiarch-10.1.0-592954c/lib -lamdhip64 -o build_hip_8856/stack_demo_hip_c1024
++ amdclang -D__HIP_PLATFORM_AMD__ -I/home/software/compilers/afar/therock-afar-24.3.0-multiarch-10.1.0-592954c/include hip/hip_layout_check.c -o build_hip_8856/layout_c
++ amdflang -O2 -fopenmp --offload-arch=gfx90a -module-dir build_hip_8856/c64 hip/hip_layout_check.F90 build_hip_8856/c64/stack_mod_hip.o -L/home/software/compilers/afar/therock-afar-24.3.0-multiarch-10.1.0-592954c/lib -lamdhip64 -o build_hip_8856/layout_f
++ set +x
+=== HIP layout check (C vs Fortran)
+size hipMemLocation 8
+offset hipMemLocation%type 0
+offset hipMemLocation%id 4
+size hipMemAllocationProp 32
+offset hipMemAllocationProp%type 0
+offset hipMemAllocationProp%requestedHandleTypes 4
+offset hipMemAllocationProp%location 8
+offset hipMemAllocationProp%win32HandleMetaData 16
+offset hipMemAllocationProp%allocFlags.compressionType 24
+offset hipMemAllocationProp%allocFlags.gpuDirectRDMACapable 25
+offset hipMemAllocationProp%allocFlags.usage 26
+size hipMemAccessDesc 12
+offset hipMemAccessDesc%location 0
+offset hipMemAccessDesc%flags 8
+enum hipMemAllocationTypePinned 1
+enum hipMemLocationTypeDevice 1
+enum hipMemAccessFlagsProtReadWrite 3
+enum hipMemAllocationGranularityMinimum 0
+enum hipDeviceAttributeVirtualMemoryManagementSupported 89
+LAYOUT CHECK: OK
+=== run with CHUNK = 1024 MiB
+dlerror: libnvidia-opencl.so.1: cannot open shared object file: No such file or directory
+rank 0: device 0 of 2 OpenMP devices
+=== 0. allocate a series of arrays, fill them, free them
+rank 1: device 1 of 2 OpenMP devices
+STACK_INIT: device 0, reserved 16384.0 MiB of addresses at 0x154F1FE00000, chunk 1024.0 MiB, granularity 4.0 KiB
+STACK: chunk of 1024.0 MiB allocated; device free memory 65112.0 -> 64088.0 MiB
+STACK: mapped 1024.0 MiB of device memory at offset .0 MiB (device 0x154F1FE00000 to 0x154F5FDFFFFF); mapped now 1024.0 MiB
+STACK_ALLOC: 9000000 elements (34.3 MiB) at offset 0 (device 0x154F1FE00000); used 34.3 MiB, mapped 1024.0 MiB
+STACK_ALLOC: 23500000 elements (89.6 MiB) at offset 36000000 (device 0x154F22055100); used 124.0 MiB, mapped 1024.0 MiB
+STACK_ALLOC: 4100000 elements (15.6 MiB) at offset 130000000 (device 0x154F279FA480); used 139.6 MiB, mapped 1024.0 MiB
+STACK_ALLOC: 31000000 elements (118.3 MiB) at offset 146400000 (device 0x154F2899E300); used 257.9 MiB, mapped 1024.0 MiB
+STACK_ALLOC: 6300000 elements (24.0 MiB) at offset 270400000 (device 0x154F2FFDFA00); used 281.9 MiB, mapped 1024.0 MiB
+STACK_FREE: 6300000 elements; used 257.9 MiB, mapped 1024.0 MiB (kept)
+STACK_FREE: 31000000 elements; used 139.6 MiB, mapped 1024.0 MiB (kept)
+STACK_FREE: 4100000 elements; used 124.0 MiB, mapped 1024.0 MiB (kept)
+STACK_FREE: 23500000 elements; used 34.3 MiB, mapped 1024.0 MiB (kept)
+STACK_FREE: 9000000 elements; used .0 MiB, mapped 1024.0 MiB (kept)
+=== 1. allocate A, B, R on the stack
+STACK_ALLOC: 15000000 elements (57.2 MiB) at offset 0 (device 0x154F1FE00000); used 57.2 MiB, mapped 1024.0 MiB
+STACK_ALLOC: 16000000 elements (61.0 MiB) at offset 60000000 (device 0x154F23738700); used 118.3 MiB, mapped 1024.0 MiB
+STACK_ALLOC: 16000000 elements (61.0 MiB) at offset 124000000 (device 0x154F27441700); used 179.3 MiB, mapped 1024.0 MiB
+=== 2. capture a HIP graph of two OpenMP target kernels (NOWAIT)
+interop foreign runtime id (-1: no interop object) -1; capture stream: hipStreamCreate                
+graph captured: 0 node(s) (A = A + 1, B = B + 1)
+GRAPH NOT CAPTURED: the OpenMP kernels did not go through the HIP stream; replays below launch the two OpenMP kernels again
+=== 3. replay the graph twice, exchange B into R
+[1794158806.578518] [electra018:1139749:0]   +-----------+-------------------------------------------+-------------+
+[1794158806.578518] [electra018:1139749:0]   | ucp_context_0 intra-node cfg#2                                      |
+[1794158806.578518] [electra018:1139749:0]   | tagged message by ucp_tag_send* from host memory                    |
+[1794158806.578518] [electra018:1139749:0]   +-----------+-------------------------------------------+-------------+
+[1794158806.578518] [electra018:1139749:0]   |   Range   |                Description                |   Config    |
+[1794158806.578518] [electra018:1139749:0]   +-----------+-------------------------------------------+-------------+
+[1794158806.578518] [electra018:1139749:0]   |     0..92 | eager short                               | sysv/memory |
+[1794158806.578518] [electra018:1139749:0]   |  93..4900 | eager copy-in copy-out                    | sysv/memory |
+[1794158806.578518] [electra018:1139749:0]   | 4901..inf | (?) rendezvous zero-copy read from remote | knem/memory |
+[1794158806.578518] [electra018:1139749:0]   +-----------+-------------------------------------------+-------------+
+[1794158806.578637] [electra018:1139749:0]   +--------------+-------------------------------------------+-------------+
+[1794158806.578637] [electra018:1139749:0]   | ucp_context_0 intra-node cfg#2                                         |
+[1794158806.578637] [electra018:1139749:0]   | tagged message by ucp_tag_send*(fast-completion) from host memory      |
+[1794158806.578637] [electra018:1139749:0]   +--------------+-------------------------------------------+-------------+
+[1794158806.578637] [electra018:1139749:0]   |    Range     |                Description                |   Config    |
+[1794158806.578637] [electra018:1139749:0]   +--------------+-------------------------------------------+-------------+
+[1794158806.578637] [electra018:1139749:0]   |        0..92 | eager short                               | sysv/memory |
+[1794158806.578637] [electra018:1139749:0]   |     93..8248 | eager copy-in copy-out                    | sysv/memory |
+[1794158806.578637] [electra018:1139749:0]   | 8249..262143 | multi-frag eager copy-in copy-out         | sysv/memory |
+[1794158806.578637] [electra018:1139749:0]   |    256K..inf | (?) rendezvous zero-copy read from remote | knem/memory |
+[1794158806.578637] [electra018:1139749:0]   +--------------+-------------------------------------------+-------------+
+[1794158806.578861] [electra018:1139749:0]   +-----------+-------------------------------------------+-------------+
+[1794158806.578861] [electra018:1139749:0]   | ucp_context_0 intra-node cfg#2                                      |
+[1794158806.578861] [electra018:1139749:0]   | tagged message by ucp_tag_send*(multi) from host memory             |
+[1794158806.578861] [electra018:1139749:0]   +-----------+-------------------------------------------+-------------+
+[1794158806.578861] [electra018:1139749:0]   |   Range   |                Description                |   Config    |
+[1794158806.578861] [electra018:1139749:0]   +-----------+-------------------------------------------+-------------+
+[1794158806.578861] [electra018:1139749:0]   |     0..92 | eager short                               | sysv/memory |
+[1794158806.578861] [electra018:1139749:0]   |  93..6030 | eager copy-in copy-out                    | sysv/memory |
+[1794158806.578861] [electra018:1139749:0]   | 6031..inf | (?) rendezvous zero-copy read from remote | knem/memory |
+[1794158806.578861] [electra018:1139749:0]   +-----------+-------------------------------------------+-------------+
+[1794158806.579840] [electra018:1139749:0]   +----------+-------------------------------------------+-------------------+
+[1794158806.579840] [electra018:1139749:0]   | ucp_context_0 intra-node cfg#2                                           |
+[1794158806.579840] [electra018:1139749:0]   | tagged message by ucp_tag_send*(fast-completion) from rocm/GPU1          |
+[1794158806.579840] [electra018:1139749:0]   +----------+-------------------------------------------+-------------------+
+[1794158806.579840] [electra018:1139749:0]   |  Range   |                Description                |      Config       |
+[1794158806.579840] [electra018:1139749:0]   +----------+-------------------------------------------+-------------------+
+[1794158806.579840] [electra018:1139749:0]   |        0 | eager short                               | sysv/memory       |
+[1794158806.579840] [electra018:1139749:0]   |   1..786 | eager copy-in copy-out                    | sysv/memory       |
+[1794158806.579840] [electra018:1139749:0]   | 787..inf | (?) rendezvous zero-copy read from remote | rocm_ipc/rocm_ipc |
+[1794158806.579840] [electra018:1139749:0]   +----------+-------------------------------------------+-------------------+
+[1794158806.579871] [electra018:1139748:0]   +-----------+-------------------------------------------+-------------+
+[1794158806.579871] [electra018:1139748:0]   | ucp_context_0 intra-node cfg#2                                      |
+[1794158806.579871] [electra018:1139748:0]   | tagged message by ucp_tag_send* from host memory                    |
+[1794158806.579871] [electra018:1139748:0]   +-----------+-------------------------------------------+-------------+
+[1794158806.579871] [electra018:1139748:0]   |   Range   |                Description                |   Config    |
+[1794158806.579871] [electra018:1139748:0]   +-----------+-------------------------------------------+-------------+
+[1794158806.579871] [electra018:1139748:0]   |     0..92 | eager short                               | sysv/memory |
+[1794158806.579871] [electra018:1139748:0]   |  93..4900 | eager copy-in copy-out                    | sysv/memory |
+[1794158806.579871] [electra018:1139748:0]   | 4901..inf | (?) rendezvous zero-copy read from remote | knem/memory |
+[1794158806.579871] [electra018:1139748:0]   +-----------+-------------------------------------------+-------------+
+[1794158806.579987] [electra018:1139748:0]   +--------------+-------------------------------------------+-------------+
+[1794158806.579987] [electra018:1139748:0]   | ucp_context_0 intra-node cfg#2                                         |
+[1794158806.579987] [electra018:1139748:0]   | tagged message by ucp_tag_send*(fast-completion) from host memory      |
+[1794158806.579987] [electra018:1139748:0]   +--------------+-------------------------------------------+-------------+
+[1794158806.579987] [electra018:1139748:0]   |    Range     |                Description                |   Config    |
+[1794158806.579987] [electra018:1139748:0]   +--------------+-------------------------------------------+-------------+
+[1794158806.579987] [electra018:1139748:0]   |        0..92 | eager short                               | sysv/memory |
+[1794158806.579987] [electra018:1139748:0]   |     93..8248 | eager copy-in copy-out                    | sysv/memory |
+[1794158806.579987] [electra018:1139748:0]   | 8249..262143 | multi-frag eager copy-in copy-out         | sysv/memory |
+[1794158806.579987] [electra018:1139748:0]   |    256K..inf | (?) rendezvous zero-copy read from remote | knem/memory |
+[1794158806.579987] [electra018:1139748:0]   +--------------+-------------------------------------------+-------------+
+[1794158806.580208] [electra018:1139748:0]   +-----------+-------------------------------------------+-------------+
+[1794158806.580208] [electra018:1139748:0]   | ucp_context_0 intra-node cfg#2                                      |
+[1794158806.580208] [electra018:1139748:0]   | tagged message by ucp_tag_send*(multi) from host memory             |
+[1794158806.580208] [electra018:1139748:0]   +-----------+-------------------------------------------+-------------+
+[1794158806.580208] [electra018:1139748:0]   |   Range   |                Description                |   Config    |
+[1794158806.580208] [electra018:1139748:0]   +-----------+-------------------------------------------+-------------+
+[1794158806.580208] [electra018:1139748:0]   |     0..92 | eager short                               | sysv/memory |
+[1794158806.580208] [electra018:1139748:0]   |  93..6030 | eager copy-in copy-out                    | sysv/memory |
+[1794158806.580208] [electra018:1139748:0]   | 6031..inf | (?) rendezvous zero-copy read from remote | knem/memory |
+[1794158806.580208] [electra018:1139748:0]   +-----------+-------------------------------------------+-------------+
+[1794158806.581156] [electra018:1139748:0]   +----------+-------------------------------------------+-------------------+
+[1794158806.581156] [electra018:1139748:0]   | ucp_context_0 intra-node cfg#2                                           |
+[1794158806.581156] [electra018:1139748:0]   | tagged message by ucp_tag_send*(fast-completion) from rocm/GPU0          |
+[1794158806.581156] [electra018:1139748:0]   +----------+-------------------------------------------+-------------------+
+[1794158806.581156] [electra018:1139748:0]   |  Range   |                Description                |      Config       |
+[1794158806.581156] [electra018:1139748:0]   +----------+-------------------------------------------+-------------------+
+[1794158806.581156] [electra018:1139748:0]   |        0 | eager short                               | sysv/memory       |
+[1794158806.581156] [electra018:1139748:0]   |   1..786 | eager copy-in copy-out                    | sysv/memory       |
+[1794158806.581156] [electra018:1139748:0]   | 787..inf | (?) rendezvous zero-copy read from remote | rocm_ipc/rocm_ipc |
+[1794158806.581156] [electra018:1139748:0]   +----------+-------------------------------------------+-------------------+
+[1794158806.582019] [electra018:1139749:0]   +-------------+-----------------------------------------------------------------------+--------+
+[1794158806.582019] [electra018:1139749:0]   | ucp_context_0 intra-node cfg#2                                                               |
+[1794158806.582019] [electra018:1139749:0]   | rendezvous data fetch(multi) into rocm/GPU1 from rocm                                        |
+[1794158806.582019] [electra018:1139749:0]   +-------------+-----------------------------------------------------------------------+--------+
+[1794158806.582019] [electra018:1139749:0]   |    Range    |                              Description                              | Config |
+[1794158806.582019] [electra018:1139749:0]   +-------------+-----------------------------------------------------------------------+--------+
+[1794158806.582019] [electra018:1139749:0]   |           0 | no data fetch                                                         |        |
+[1794158806.582019] [electra018:1139749:0]   |     1..512K | (?) rocm_copy, copy to attached, frag host, rocm_copy, frag host      |        |
+[1794158806.582019] [electra018:1139749:0]   | 524289..inf | pipeline rocm_copy, copy to attached, frag host, rocm_copy, frag host |        |
+[1794158806.582019] [electra018:1139749:0]   +-------------+-----------------------------------------------------------------------+--------+
+[1794158806.582020] [electra018:1139748:0]   +-------------+-----------------------------------------------------------------------+--------+
+[1794158806.582020] [electra018:1139748:0]   | ucp_context_0 intra-node cfg#2                                                               |
+[1794158806.582020] [electra018:1139748:0]   | rendezvous data fetch(multi) into rocm/GPU0 from rocm                                        |
+[1794158806.582020] [electra018:1139748:0]   +-------------+-----------------------------------------------------------------------+--------+
+[1794158806.582020] [electra018:1139748:0]   |    Range    |                              Description                              | Config |
+[1794158806.582020] [electra018:1139748:0]   +-------------+-----------------------------------------------------------------------+--------+
+[1794158806.582020] [electra018:1139748:0]   |           0 | no data fetch                                                         |        |
+[1794158806.582020] [electra018:1139748:0]   |     1..512K | (?) rocm_copy, copy to attached, frag host, rocm_copy, frag host      |        |
+[1794158806.582020] [electra018:1139748:0]   | 524289..inf | pipeline rocm_copy, copy to attached, frag host, rocm_copy, frag host |        |
+[1794158806.582020] [electra018:1139748:0]   +-------------+-----------------------------------------------------------------------+--------+
+[1794158806.626193] [electra018:1139748:0]   +-------------+-------------------------------------------------+-------------+
+[1794158806.626193] [electra018:1139748:0]   | ucp_context_0 intra-node cfg#2                                              |
+[1794158806.626193] [electra018:1139748:0]   | rendezvous data send(fast-completion|multi) from rocm/GPU0 to host          |
+[1794158806.626193] [electra018:1139748:0]   +-------------+-------------------------------------------------+-------------+
+[1794158806.626193] [electra018:1139748:0]   |    Range    |                   Description                   |   Config    |
+[1794158806.626193] [electra018:1139748:0]   +-------------+-------------------------------------------------+-------------+
+[1794158806.626193] [electra018:1139748:0]   |           0 | fragmented copy-in copy-out                     | sysv/memory |
+[1794158806.626193] [electra018:1139748:0]   |     1..512K | rocm_copy, copy to attached, frag host          |             |
+[1794158806.626193] [electra018:1139748:0]   | 524289..inf | pipeline rocm_copy, copy to attached, frag host |             |
+[1794158806.626193] [electra018:1139748:0]   +-------------+-------------------------------------------------+-------------+
+[1794158806.626193] [electra018:1139749:0]   +-------------+-------------------------------------------------+-------------+
+[1794158806.626193] [electra018:1139749:0]   | ucp_context_0 intra-node cfg#2                                              |
+[1794158806.626193] [electra018:1139749:0]   | rendezvous data send(fast-completion|multi) from rocm/GPU1 to host          |
+[1794158806.626193] [electra018:1139749:0]   +-------------+-------------------------------------------------+-------------+
+[1794158806.626193] [electra018:1139749:0]   |    Range    |                   Description                   |   Config    |
+[1794158806.626193] [electra018:1139749:0]   +-------------+-------------------------------------------------+-------------+
+[1794158806.626193] [electra018:1139749:0]   |           0 | fragmented copy-in copy-out                     | sysv/memory |
+[1794158806.626193] [electra018:1139749:0]   |     1..512K | rocm_copy, copy to attached, frag host          |             |
+[1794158806.626193] [electra018:1139749:0]   | 524289..inf | pipeline rocm_copy, copy to attached, frag host |             |
+[1794158806.626193] [electra018:1139749:0]   +-------------+-------------------------------------------------+-------------+
+CHECK after 2 replays: rank 0 wrong values in A 0, in received buffer 0; all ranks: OK   
+=== 4. grow the stack: BIG, then R2
+STACK_ALLOC: 50000000 elements (190.7 MiB) at offset 188000000 (device 0x154F2B14A700); used 370.0 MiB, mapped 1024.0 MiB
+STACK_ALLOC: 16000000 elements (61.0 MiB) at offset 388000000 (device 0x154F37006900); used 431.1 MiB, mapped 1024.0 MiB
+=== 5. replay the same graph 3 times, exchange B into R2
+CHECK after 5 replays: rank 0 wrong values in A 0, in received buffer 0; all ranks: OK   
+=== 6. release
+STACK_FREE: 16000000 elements; used 370.0 MiB, mapped 1024.0 MiB (kept)
+STACK_FREE: 50000000 elements; used 179.3 MiB, mapped 1024.0 MiB (kept)
+STACK_FREE: 16000000 elements; used 118.3 MiB, mapped 1024.0 MiB (kept)
+STACK_FREE: 16000000 elements; used 57.2 MiB, mapped 1024.0 MiB (kept)
+STACK_FREE: 15000000 elements; used .0 MiB, mapped 1024.0 MiB (kept)
+STACK_FINAL: unmapped 1024.0 MiB of device memory (device 0x154F1FE00000 to 0x154F5FDFFFFF)
+STACK_FINAL: released 1024.0 MiB of device memory and 16384.0 MiB of addresses
+DEMO DONE
+mpirun exit code (CHUNK = 1024 MiB): 0
+=== run with CHUNK = 64 MiB
+dlerror: libnvidia-opencl.so.1: cannot open shared object file: No such file or directory
+rank 0: device 0 of 2 OpenMP devices
+=== 0. allocate a series of arrays, fill them, free them
+rank 1: device 1 of 2 OpenMP devices
+STACK_INIT: device 0, reserved 16384.0 MiB of addresses at 0x154F1FE00000, chunk 64.0 MiB, granularity 4.0 KiB
+STACK: chunk of 64.0 MiB allocated; device free memory 65112.0 -> 65048.0 MiB
+STACK: mapped 64.0 MiB of device memory at offset .0 MiB (device 0x154F1FE00000 to 0x154F23DFFFFF); mapped now 64.0 MiB
+STACK_ALLOC: 9000000 elements (34.3 MiB) at offset 0 (device 0x154F1FE00000); used 34.3 MiB, mapped 64.0 MiB
+STACK: chunk of 64.0 MiB allocated; device free memory 65048.0 -> 64984.0 MiB
+STACK: mapped 64.0 MiB of device memory at offset 64.0 MiB (device 0x154F23E00000 to 0x154F27DFFFFF); mapped now 128.0 MiB
+STACK_ALLOC: 23500000 elements (89.6 MiB) at offset 36000000 (device 0x154F22055100); used 124.0 MiB, mapped 128.0 MiB
+STACK_ALLOC:   this array crosses the chunk boundary at 64.0 MiB (two physical allocations)
+STACK: chunk of 64.0 MiB allocated; device free memory 64984.0 -> 64920.0 MiB
+STACK: mapped 64.0 MiB of device memory at offset 128.0 MiB (device 0x154F27E00000 to 0x154F2BDFFFFF); mapped now 192.0 MiB
+STACK_ALLOC: 4100000 elements (15.6 MiB) at offset 130000000 (device 0x154F279FA480); used 139.6 MiB, mapped 192.0 MiB
+STACK_ALLOC:   this array crosses the chunk boundary at 128.0 MiB (two physical allocations)
+STACK: chunk of 64.0 MiB allocated; device free memory 64920.0 -> 64856.0 MiB
+STACK: mapped 64.0 MiB of device memory at offset 192.0 MiB (device 0x154F2BE00000 to 0x154F2FDFFFFF); mapped now 256.0 MiB
+STACK: chunk of 64.0 MiB allocated; device free memory 64856.0 -> 64792.0 MiB
+STACK: mapped 64.0 MiB of device memory at offset 256.0 MiB (device 0x154F2FE00000 to 0x154F33DFFFFF); mapped now 320.0 MiB
+STACK_ALLOC: 31000000 elements (118.3 MiB) at offset 146400000 (device 0x154F2899E300); used 257.9 MiB, mapped 320.0 MiB
+STACK_ALLOC:   this array crosses the chunk boundary at 256.0 MiB (two physical allocations)
+STACK_ALLOC: 6300000 elements (24.0 MiB) at offset 270400000 (device 0x154F2FFDFA00); used 281.9 MiB, mapped 320.0 MiB
+STACK_FREE: 6300000 elements; used 257.9 MiB, mapped 320.0 MiB (kept)
+STACK_FREE: 31000000 elements; used 139.6 MiB, mapped 320.0 MiB (kept)
+STACK_FREE: 4100000 elements; used 124.0 MiB, mapped 320.0 MiB (kept)
+STACK_FREE: 23500000 elements; used 34.3 MiB, mapped 320.0 MiB (kept)
+STACK_FREE: 9000000 elements; used .0 MiB, mapped 320.0 MiB (kept)
+=== 1. allocate A, B, R on the stack
+STACK_ALLOC: 15000000 elements (57.2 MiB) at offset 0 (device 0x154F1FE00000); used 57.2 MiB, mapped 320.0 MiB
+STACK_ALLOC: 16000000 elements (61.0 MiB) at offset 60000000 (device 0x154F23738700); used 118.3 MiB, mapped 320.0 MiB
+STACK_ALLOC:   this array crosses the chunk boundary at 64.0 MiB (two physical allocations)
+STACK_ALLOC: 16000000 elements (61.0 MiB) at offset 124000000 (device 0x154F27441700); used 179.3 MiB, mapped 320.0 MiB
+STACK_ALLOC:   this array crosses the chunk boundary at 128.0 MiB (two physical allocations)
+=== 2. capture a HIP graph of two OpenMP target kernels (NOWAIT)
+interop foreign runtime id (-1: no interop object) -1; capture stream: hipStreamCreate                
+[1794158808.408038] [electra018:1139775:0]   +-----------+-------------------------------------------+-------------+
+[1794158808.408038] [electra018:1139775:0]   | ucp_context_0 intra-node cfg#2                                      |
+[1794158808.408038] [electra018:1139775:0]   | tagged message by ucp_tag_send* from host memory                    |
+[1794158808.408038] [electra018:1139775:0]   +-----------+-------------------------------------------+-------------+
+[1794158808.408038] [electra018:1139775:0]   |   Range   |                Description                |   Config    |
+[1794158808.408038] [electra018:1139775:0]   +-----------+-------------------------------------------+-------------+
+[1794158808.408038] [electra018:1139775:0]   |     0..92 | eager short                               | sysv/memory |
+[1794158808.408038] [electra018:1139775:0]   |  93..4900 | eager copy-in copy-out                    | sysv/memory |
+[1794158808.408038] [electra018:1139775:0]   | 4901..inf | (?) rendezvous zero-copy read from remote | knem/memory |
+[1794158808.408038] [electra018:1139775:0]   +-----------+-------------------------------------------+-------------+
+[1794158808.408154] [electra018:1139775:0]   +--------------+-------------------------------------------+-------------+
+[1794158808.408154] [electra018:1139775:0]   | ucp_context_0 intra-node cfg#2                                         |
+[1794158808.408154] [electra018:1139775:0]   | tagged message by ucp_tag_send*(fast-completion) from host memory      |
+[1794158808.408154] [electra018:1139775:0]   +--------------+-------------------------------------------+-------------+
+[1794158808.408154] [electra018:1139775:0]   |    Range     |                Description                |   Config    |
+[1794158808.408154] [electra018:1139775:0]   +--------------+-------------------------------------------+-------------+
+[1794158808.408154] [electra018:1139775:0]   |        0..92 | eager short                               | sysv/memory |
+[1794158808.408154] [electra018:1139775:0]   |     93..8248 | eager copy-in copy-out                    | sysv/memory |
+[1794158808.408154] [electra018:1139775:0]   | 8249..262143 | multi-frag eager copy-in copy-out         | sysv/memory |
+[1794158808.408154] [electra018:1139775:0]   |    256K..inf | (?) rendezvous zero-copy read from remote | knem/memory |
+[1794158808.408154] [electra018:1139775:0]   +--------------+-------------------------------------------+-------------+
+graph captured: 0 node(s) (A = A + 1, B = B + 1)
+GRAPH NOT CAPTURED: the OpenMP kernels did not go through the HIP stream; replays below launch the two OpenMP kernels again
+=== 3. replay the graph twice, exchange B into R
+[1794158808.409076] [electra018:1139775:0]   +-----------+-------------------------------------------+-------------+
+[1794158808.409076] [electra018:1139775:0]   | ucp_context_0 intra-node cfg#2                                      |
+[1794158808.409076] [electra018:1139775:0]   | tagged message by ucp_tag_send*(multi) from host memory             |
+[1794158808.409076] [electra018:1139775:0]   +-----------+-------------------------------------------+-------------+
+[1794158808.409076] [electra018:1139775:0]   |   Range   |                Description                |   Config    |
+[1794158808.409076] [electra018:1139775:0]   +-----------+-------------------------------------------+-------------+
+[1794158808.409076] [electra018:1139775:0]   |     0..92 | eager short                               | sysv/memory |
+[1794158808.409076] [electra018:1139775:0]   |  93..6030 | eager copy-in copy-out                    | sysv/memory |
+[1794158808.409076] [electra018:1139775:0]   | 6031..inf | (?) rendezvous zero-copy read from remote | knem/memory |
+[1794158808.409076] [electra018:1139775:0]   +-----------+-------------------------------------------+-------------+
+[1794158808.410070] [electra018:1139775:0]   +----------+-------------------------------------------+-------------------+
+[1794158808.410070] [electra018:1139775:0]   | ucp_context_0 intra-node cfg#2                                           |
+[1794158808.410070] [electra018:1139775:0]   | tagged message by ucp_tag_send*(fast-completion) from rocm/GPU1          |
+[1794158808.410070] [electra018:1139775:0]   +----------+-------------------------------------------+-------------------+
+[1794158808.410070] [electra018:1139775:0]   |  Range   |                Description                |      Config       |
+[1794158808.410070] [electra018:1139775:0]   +----------+-------------------------------------------+-------------------+
+[1794158808.410070] [electra018:1139775:0]   |        0 | eager short                               | sysv/memory       |
+[1794158808.410070] [electra018:1139775:0]   |   1..786 | eager copy-in copy-out                    | sysv/memory       |
+[1794158808.410070] [electra018:1139775:0]   | 787..inf | (?) rendezvous zero-copy read from remote | rocm_ipc/rocm_ipc |
+[1794158808.410070] [electra018:1139775:0]   +----------+-------------------------------------------+-------------------+
+[1794158808.411741] [electra018:1139774:0]   +-----------+-------------------------------------------+-------------+
+[1794158808.411741] [electra018:1139774:0]   | ucp_context_0 intra-node cfg#2                                      |
+[1794158808.411741] [electra018:1139774:0]   | tagged message by ucp_tag_send* from host memory                    |
+[1794158808.411741] [electra018:1139774:0]   +-----------+-------------------------------------------+-------------+
+[1794158808.411741] [electra018:1139774:0]   |   Range   |                Description                |   Config    |
+[1794158808.411741] [electra018:1139774:0]   +-----------+-------------------------------------------+-------------+
+[1794158808.411741] [electra018:1139774:0]   |     0..92 | eager short                               | sysv/memory |
+[1794158808.411741] [electra018:1139774:0]   |  93..4900 | eager copy-in copy-out                    | sysv/memory |
+[1794158808.411741] [electra018:1139774:0]   | 4901..inf | (?) rendezvous zero-copy read from remote | knem/memory |
+[1794158808.411741] [electra018:1139774:0]   +-----------+-------------------------------------------+-------------+
+[1794158808.411852] [electra018:1139774:0]   +--------------+-------------------------------------------+-------------+
+[1794158808.411852] [electra018:1139774:0]   | ucp_context_0 intra-node cfg#2                                         |
+[1794158808.411852] [electra018:1139774:0]   | tagged message by ucp_tag_send*(fast-completion) from host memory      |
+[1794158808.411852] [electra018:1139774:0]   +--------------+-------------------------------------------+-------------+
+[1794158808.411852] [electra018:1139774:0]   |    Range     |                Description                |   Config    |
+[1794158808.411852] [electra018:1139774:0]   +--------------+-------------------------------------------+-------------+
+[1794158808.411852] [electra018:1139774:0]   |        0..92 | eager short                               | sysv/memory |
+[1794158808.411852] [electra018:1139774:0]   |     93..8248 | eager copy-in copy-out                    | sysv/memory |
+[1794158808.411852] [electra018:1139774:0]   | 8249..262143 | multi-frag eager copy-in copy-out         | sysv/memory |
+[1794158808.411852] [electra018:1139774:0]   |    256K..inf | (?) rendezvous zero-copy read from remote | knem/memory |
+[1794158808.411852] [electra018:1139774:0]   +--------------+-------------------------------------------+-------------+
+[1794158808.412070] [electra018:1139774:0]   +-----------+-------------------------------------------+-------------+
+[1794158808.412070] [electra018:1139774:0]   | ucp_context_0 intra-node cfg#2                                      |
+[1794158808.412070] [electra018:1139774:0]   | tagged message by ucp_tag_send*(multi) from host memory             |
+[1794158808.412070] [electra018:1139774:0]   +-----------+-------------------------------------------+-------------+
+[1794158808.412070] [electra018:1139774:0]   |   Range   |                Description                |   Config    |
+[1794158808.412070] [electra018:1139774:0]   +-----------+-------------------------------------------+-------------+
+[1794158808.412070] [electra018:1139774:0]   |     0..92 | eager short                               | sysv/memory |
+[1794158808.412070] [electra018:1139774:0]   |  93..6030 | eager copy-in copy-out                    | sysv/memory |
+[1794158808.412070] [electra018:1139774:0]   | 6031..inf | (?) rendezvous zero-copy read from remote | knem/memory |
+[1794158808.412070] [electra018:1139774:0]   +-----------+-------------------------------------------+-------------+
+[1794158808.413005] [electra018:1139774:0]   +----------+-------------------------------------------+-------------------+
+[1794158808.413005] [electra018:1139774:0]   | ucp_context_0 intra-node cfg#2                                           |
+[1794158808.413005] [electra018:1139774:0]   | tagged message by ucp_tag_send*(fast-completion) from rocm/GPU0          |
+[1794158808.413005] [electra018:1139774:0]   +----------+-------------------------------------------+-------------------+
+[1794158808.413005] [electra018:1139774:0]   |  Range   |                Description                |      Config       |
+[1794158808.413005] [electra018:1139774:0]   +----------+-------------------------------------------+-------------------+
+[1794158808.413005] [electra018:1139774:0]   |        0 | eager short                               | sysv/memory       |
+[1794158808.413005] [electra018:1139774:0]   |   1..786 | eager copy-in copy-out                    | sysv/memory       |
+[1794158808.413005] [electra018:1139774:0]   | 787..inf | (?) rendezvous zero-copy read from remote | rocm_ipc/rocm_ipc |
+[1794158808.413005] [electra018:1139774:0]   +----------+-------------------------------------------+-------------------+
+[1794158808.413872] [electra018:1139774:0]   +-------------+-----------------------------------------------------------------------+--------+
+[1794158808.413872] [electra018:1139774:0]   | ucp_context_0 intra-node cfg#2                                                               |
+[1794158808.413872] [electra018:1139774:0]   | rendezvous data fetch(multi) into rocm/GPU0 from rocm                                        |
+[1794158808.413872] [electra018:1139774:0]   +-------------+-----------------------------------------------------------------------+--------+
+[1794158808.413872] [electra018:1139774:0]   |    Range    |                              Description                              | Config |
+[1794158808.413872] [electra018:1139774:0]   +-------------+-----------------------------------------------------------------------+--------+
+[1794158808.413872] [electra018:1139774:0]   |           0 | no data fetch                                                         |        |
+[1794158808.413872] [electra018:1139774:0]   |     1..512K | (?) rocm_copy, copy to attached, frag host, rocm_copy, frag host      |        |
+[1794158808.413872] [electra018:1139774:0]   | 524289..inf | pipeline rocm_copy, copy to attached, frag host, rocm_copy, frag host |        |
+[1794158808.413872] [electra018:1139774:0]   +-------------+-----------------------------------------------------------------------+--------+
+[1794158808.413878] [electra018:1139775:0]   +-------------+-----------------------------------------------------------------------+--------+
+[1794158808.413878] [electra018:1139775:0]   | ucp_context_0 intra-node cfg#2                                                               |
+[1794158808.413878] [electra018:1139775:0]   | rendezvous data fetch(multi) into rocm/GPU1 from rocm                                        |
+[1794158808.413878] [electra018:1139775:0]   +-------------+-----------------------------------------------------------------------+--------+
+[1794158808.413878] [electra018:1139775:0]   |    Range    |                              Description                              | Config |
+[1794158808.413878] [electra018:1139775:0]   +-------------+-----------------------------------------------------------------------+--------+
+[1794158808.413878] [electra018:1139775:0]   |           0 | no data fetch                                                         |        |
+[1794158808.413878] [electra018:1139775:0]   |     1..512K | (?) rocm_copy, copy to attached, frag host, rocm_copy, frag host      |        |
+[1794158808.413878] [electra018:1139775:0]   | 524289..inf | pipeline rocm_copy, copy to attached, frag host, rocm_copy, frag host |        |
+[1794158808.413878] [electra018:1139775:0]   +-------------+-----------------------------------------------------------------------+--------+
+[1794158808.465333] [electra018:1139774:0]   +-------------+-------------------------------------------------+-------------+
+[1794158808.465333] [electra018:1139774:0]   | ucp_context_0 intra-node cfg#2                                              |
+[1794158808.465333] [electra018:1139774:0]   | rendezvous data send(fast-completion|multi) from rocm/GPU0 to host          |
+[1794158808.465333] [electra018:1139774:0]   +-------------+-------------------------------------------------+-------------+
+[1794158808.465333] [electra018:1139774:0]   |    Range    |                   Description                   |   Config    |
+[1794158808.465333] [electra018:1139774:0]   +-------------+-------------------------------------------------+-------------+
+[1794158808.465333] [electra018:1139774:0]   |           0 | fragmented copy-in copy-out                     | sysv/memory |
+[1794158808.465333] [electra018:1139774:0]   |     1..512K | rocm_copy, copy to attached, frag host          |             |
+[1794158808.465333] [electra018:1139774:0]   | 524289..inf | pipeline rocm_copy, copy to attached, frag host |             |
+[1794158808.465333] [electra018:1139774:0]   +-------------+-------------------------------------------------+-------------+
+[1794158808.465333] [electra018:1139775:0]   +-------------+-------------------------------------------------+-------------+
+[1794158808.465333] [electra018:1139775:0]   | ucp_context_0 intra-node cfg#2                                              |
+[1794158808.465333] [electra018:1139775:0]   | rendezvous data send(fast-completion|multi) from rocm/GPU1 to host          |
+[1794158808.465333] [electra018:1139775:0]   +-------------+-------------------------------------------------+-------------+
+[1794158808.465333] [electra018:1139775:0]   |    Range    |                   Description                   |   Config    |
+[1794158808.465333] [electra018:1139775:0]   +-------------+-------------------------------------------------+-------------+
+[1794158808.465333] [electra018:1139775:0]   |           0 | fragmented copy-in copy-out                     | sysv/memory |
+[1794158808.465333] [electra018:1139775:0]   |     1..512K | rocm_copy, copy to attached, frag host          |             |
+[1794158808.465333] [electra018:1139775:0]   | 524289..inf | pipeline rocm_copy, copy to attached, frag host |             |
+[1794158808.465333] [electra018:1139775:0]   +-------------+-------------------------------------------------+-------------+
+CHECK after 2 replays: rank 0 wrong values in A 0, in received buffer 0; all ranks: OK   
+=== 4. grow the stack: BIG, then R2
+STACK: chunk of 64.0 MiB allocated; device free memory 64788.0 -> 64724.0 MiB
+STACK: mapped 64.0 MiB of device memory at offset 320.0 MiB (device 0x154F33E00000 to 0x154F37DFFFFF); mapped now 384.0 MiB
+STACK_ALLOC: 50000000 elements (190.7 MiB) at offset 188000000 (device 0x154F2B14A700); used 370.0 MiB, mapped 384.0 MiB
+STACK_ALLOC:   this array crosses the chunk boundary at 320.0 MiB (two physical allocations)
+STACK: chunk of 64.0 MiB allocated; device free memory 64724.0 -> 64660.0 MiB
+STACK: mapped 64.0 MiB of device memory at offset 384.0 MiB (device 0x154F37E00000 to 0x154F3BDFFFFF); mapped now 448.0 MiB
+STACK_ALLOC: 16000000 elements (61.0 MiB) at offset 388000000 (device 0x154F37006900); used 431.1 MiB, mapped 448.0 MiB
+STACK_ALLOC:   this array crosses the chunk boundary at 384.0 MiB (two physical allocations)
+=== 5. replay the same graph 3 times, exchange B into R2
+CHECK after 5 replays: rank 0 wrong values in A 0, in received buffer 0; all ranks: OK   
+=== 6. release
+STACK_FREE: 16000000 elements; used 370.0 MiB, mapped 448.0 MiB (kept)
+STACK_FREE: 50000000 elements; used 179.3 MiB, mapped 448.0 MiB (kept)
+STACK_FREE: 16000000 elements; used 118.3 MiB, mapped 448.0 MiB (kept)
+STACK_FREE: 16000000 elements; used 57.2 MiB, mapped 448.0 MiB (kept)
+STACK_FREE: 15000000 elements; used .0 MiB, mapped 448.0 MiB (kept)
+STACK_FINAL: unmapped 64.0 MiB of device memory (device 0x154F1FE00000 to 0x154F23DFFFFF)
+STACK_FINAL: unmapped 64.0 MiB of device memory (device 0x154F23E00000 to 0x154F27DFFFFF)
+STACK_FINAL: unmapped 64.0 MiB of device memory (device 0x154F27E00000 to 0x154F2BDFFFFF)
+STACK_FINAL: unmapped 64.0 MiB of device memory (device 0x154F2BE00000 to 0x154F2FDFFFFF)
+STACK_FINAL: unmapped 64.0 MiB of device memory (device 0x154F2FE00000 to 0x154F33DFFFFF)
+STACK_FINAL: unmapped 64.0 MiB of device memory (device 0x154F33E00000 to 0x154F37DFFFFF)
+STACK_FINAL: unmapped 64.0 MiB of device memory (device 0x154F37E00000 to 0x154F3BDFFFFF)
+STACK_FINAL: released 448.0 MiB of device memory and 16384.0 MiB of addresses
+DEMO DONE
+mpirun exit code (CHUNK = 64 MiB): 0
