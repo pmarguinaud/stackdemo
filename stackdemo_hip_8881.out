@@ -1,0 +1,184 @@
+=== versions
+AMD flang version 24.0.0git (https://github.com/ROCm/llvm-project.git 3ba19712e9fbf709f6c93d33394211ed4eeec8a7)
+Open MPI v5.0.11
+# Library version: 1.24.0
+# Library path: /home/marguina/ucx-vmm/install/lib/libucs.so.0
+# Memory domain: rocm_cpy
+# Memory domain: rocm_ipc
+#      Transport: rocm_copy
+#      Transport: rocm_ipc
+SLURM ROCR_VISIBLE_DEVICES=0,1 on electra018
+=== build
++ for C in 64 1024
++ mpifort -O2 -fopenmp --offload-arch=gfx90a -DSTACK_CHUNK_MIB=64 -module-dir build_hip_8881/c64 -c stack_mod_hip.F90 -o build_hip_8881/c64/stack_mod_hip.o
++ mpifort -O2 -fopenmp --offload-arch=gfx90a -module-dir build_hip_8881/c64 -c stack_demo_hip.F90 -o build_hip_8881/c64/stack_demo_hip.o
++ mpifort -O2 -fopenmp --offload-arch=gfx90a build_hip_8881/c64/stack_mod_hip.o build_hip_8881/c64/stack_demo_hip.o -L/home/software/compilers/afar/therock-afar-24.3.0-multiarch-10.1.0-592954c/lib -lhipblas -lamdhip64 -o build_hip_8881/stack_demo_hip_c64
++ for C in 64 1024
++ mpifort -O2 -fopenmp --offload-arch=gfx90a -DSTACK_CHUNK_MIB=1024 -module-dir build_hip_8881/c1024 -c stack_mod_hip.F90 -o build_hip_8881/c1024/stack_mod_hip.o
++ mpifort -O2 -fopenmp --offload-arch=gfx90a -module-dir build_hip_8881/c1024 -c stack_demo_hip.F90 -o build_hip_8881/c1024/stack_demo_hip.o
++ mpifort -O2 -fopenmp --offload-arch=gfx90a build_hip_8881/c1024/stack_mod_hip.o build_hip_8881/c1024/stack_demo_hip.o -L/home/software/compilers/afar/therock-afar-24.3.0-multiarch-10.1.0-592954c/lib -lhipblas -lamdhip64 -o build_hip_8881/stack_demo_hip_c1024
++ amdclang -D__HIP_PLATFORM_AMD__ -I/home/software/compilers/afar/therock-afar-24.3.0-multiarch-10.1.0-592954c/include hip/hip_layout_check.c -o build_hip_8881/layout_c
++ amdflang -O2 -fopenmp --offload-arch=gfx90a -module-dir build_hip_8881/c64 hip/hip_layout_check.F90 build_hip_8881/c64/stack_mod_hip.o -L/home/software/compilers/afar/therock-afar-24.3.0-multiarch-10.1.0-592954c/lib -lamdhip64 -o build_hip_8881/layout_f
++ set +x
+=== HIP layout check (C vs Fortran)
+size hipMemLocation 8
+offset hipMemLocation%type 0
+offset hipMemLocation%id 4
+size hipMemAllocationProp 32
+offset hipMemAllocationProp%type 0
+offset hipMemAllocationProp%requestedHandleTypes 4
+offset hipMemAllocationProp%location 8
+offset hipMemAllocationProp%win32HandleMetaData 16
+offset hipMemAllocationProp%allocFlags.compressionType 24
+offset hipMemAllocationProp%allocFlags.gpuDirectRDMACapable 25
+offset hipMemAllocationProp%allocFlags.usage 26
+size hipMemAccessDesc 12
+offset hipMemAccessDesc%location 0
+offset hipMemAccessDesc%flags 8
+enum hipMemAllocationTypePinned 1
+enum hipMemLocationTypeDevice 1
+enum hipMemAccessFlagsProtReadWrite 3
+enum hipMemAllocationGranularityMinimum 0
+enum hipDeviceAttributeVirtualMemoryManagementSupported 89
+LAYOUT CHECK: OK
+=== run with CHUNK = 1024 MiB
+dlerror: libnvidia-opencl.so.1: cannot open shared object file: No such file or directory
+rank 0: device 0 of 2 OpenMP devices
+=== 0. allocate a series of arrays, fill them, free them
+rank 1: device 1 of 2 OpenMP devices
+STACK_INIT: device 0, reserved 16384.0 MiB of addresses at 0x154F0FE00000, chunk 1024.0 MiB, granularity 4.0 KiB
+STACK: chunk of 1024.0 MiB allocated; device free memory 65112.0 -> 64088.0 MiB
+STACK: mapped 1024.0 MiB of device memory at offset .0 MiB (device 0x154F0FE00000 to 0x154F4FDFFFFF); mapped now 1024.0 MiB
+STACK_ALLOC: 9000000 elements (34.3 MiB) at offset 0 (device 0x154F0FE00000); used 34.3 MiB, mapped 1024.0 MiB
+STACK_ALLOC: 23500000 elements (89.6 MiB) at offset 36000000 (device 0x154F12055100); used 124.0 MiB, mapped 1024.0 MiB
+STACK_ALLOC: 4100000 elements (15.6 MiB) at offset 130000000 (device 0x154F179FA480); used 139.6 MiB, mapped 1024.0 MiB
+STACK_ALLOC: 31000000 elements (118.3 MiB) at offset 146400000 (device 0x154F1899E300); used 257.9 MiB, mapped 1024.0 MiB
+STACK_ALLOC: 6300000 elements (24.0 MiB) at offset 270400000 (device 0x154F1FFDFA00); used 281.9 MiB, mapped 1024.0 MiB
+STACK_FREE: 6300000 elements; used 257.9 MiB, mapped 1024.0 MiB (kept)
+STACK_FREE: 31000000 elements; used 139.6 MiB, mapped 1024.0 MiB (kept)
+STACK_FREE: 4100000 elements; used 124.0 MiB, mapped 1024.0 MiB (kept)
+STACK_FREE: 23500000 elements; used 34.3 MiB, mapped 1024.0 MiB (kept)
+STACK_FREE: 9000000 elements; used .0 MiB, mapped 1024.0 MiB (kept)
+=== 1. allocate A, B, C, R on the stack; fill A and B, C = 0
+STACK_ALLOC: 17200000 elements (65.6 MiB) at offset 0 (device 0x154F0FE00000); used 65.6 MiB, mapped 1024.0 MiB
+STACK_ALLOC: 27600000 elements (105.3 MiB) at offset 68800000 (device 0x154F13F9CE00); used 170.9 MiB, mapped 1024.0 MiB
+STACK_ALLOC: 12720000 elements (48.5 MiB) at offset 179200000 (device 0x154F1A8E6000); used 219.4 MiB, mapped 1024.0 MiB
+STACK_ALLOC: 12720000 elements (48.5 MiB) at offset 230080000 (device 0x154F1D96BE00); used 267.9 MiB, mapped 1024.0 MiB
+grouped SGEMM: 8 groups, M = 1000; group: K, N, chunks spanned by its blocks of A, B, C
+  group 1: K 2500, N 1800; A 1, B 1, C 1 chunk(s)
+  group 2: K 2400, N 1740; A 1, B 1, C 1 chunk(s)
+  group 3: K 2300, N 1680; A 1, B 1, C 1 chunk(s)
+  group 4: K 2200, N 1620; A 1, B 1, C 1 chunk(s)
+  group 5: K 2100, N 1560; A 1, B 1, C 1 chunk(s)
+  group 6: K 2000, N 1500; A 1, B 1, C 1 chunk(s)
+  group 7: K 1900, N 1440; A 1, B 1, C 1 chunk(s)
+  group 8: K 1800, N 1380; A 1, B 1, C 1 chunk(s)
+=== 2. capture the grouped SGEMM (hipBLAS) into a HIP graph
+device addresses of the first blocks: A 0x154F0FE00000, B 0x154F13F9CE00, C 0x154F1A8E6000
+graph captured: 8 node(s) for 8 SGEMMs
+CHECK after the capture (nothing run): rank 0 wrong values in C 0; all ranks: OK   
+=== 3. replay the graph twice, exchange C into R
+CHECK after 2 replays: rank 0 wrong values in C 0, in received buffer 0; all ranks: OK   
+=== 4. grow the stack: BIG, then R2
+STACK_ALLOC: 53000000 elements (202.2 MiB) at offset 280960000 (device 0x154F209F1C00); used 470.1 MiB, mapped 1024.0 MiB
+STACK_ALLOC: 12720000 elements (48.5 MiB) at offset 492960000 (device 0x154F2D41F900); used 518.6 MiB, mapped 1024.0 MiB
+=== 5. replay the same graph 3 times, exchange C into R2
+CHECK after 5 replays: rank 0 wrong values in C 0, in received buffer 0; all ranks: OK   
+=== 6. release
+STACK_FREE: 12720000 elements; used 470.1 MiB, mapped 1024.0 MiB (kept)
+STACK_FREE: 53000000 elements; used 267.9 MiB, mapped 1024.0 MiB (kept)
+STACK_FREE: 12720000 elements; used 219.4 MiB, mapped 1024.0 MiB (kept)
+STACK_FREE: 12720000 elements; used 170.9 MiB, mapped 1024.0 MiB (kept)
+STACK_FREE: 27600000 elements; used 65.6 MiB, mapped 1024.0 MiB (kept)
+STACK_FREE: 17200000 elements; used .0 MiB, mapped 1024.0 MiB (kept)
+STACK_FINAL: unmapped 1024.0 MiB of device memory (device 0x154F0FE00000 to 0x154F4FDFFFFF)
+STACK_FINAL: released 1024.0 MiB of device memory and 16384.0 MiB of addresses
+DEMO DONE
+mpirun exit code (CHUNK = 1024 MiB): 0
+=== run with CHUNK = 64 MiB
+dlerror: libnvidia-opencl.so.1: cannot open shared object file: No such file or directory
+rank 1: device 1 of 2 OpenMP devices
+rank 0: device 0 of 2 OpenMP devices
+=== 0. allocate a series of arrays, fill them, free them
+STACK_INIT: device 0, reserved 16384.0 MiB of addresses at 0x154F0FE00000, chunk 64.0 MiB, granularity 4.0 KiB
+STACK: chunk of 64.0 MiB allocated; device free memory 65112.0 -> 65048.0 MiB
+STACK: mapped 64.0 MiB of device memory at offset .0 MiB (device 0x154F0FE00000 to 0x154F13DFFFFF); mapped now 64.0 MiB
+STACK_ALLOC: 9000000 elements (34.3 MiB) at offset 0 (device 0x154F0FE00000); used 34.3 MiB, mapped 64.0 MiB
+STACK: chunk of 64.0 MiB allocated; device free memory 65048.0 -> 64984.0 MiB
+STACK: mapped 64.0 MiB of device memory at offset 64.0 MiB (device 0x154F13E00000 to 0x154F17DFFFFF); mapped now 128.0 MiB
+STACK_ALLOC: 23500000 elements (89.6 MiB) at offset 36000000 (device 0x154F12055100); used 124.0 MiB, mapped 128.0 MiB
+STACK_ALLOC:   this array crosses the chunk boundary at 64.0 MiB (two physical allocations)
+STACK: chunk of 64.0 MiB allocated; device free memory 64984.0 -> 64920.0 MiB
+STACK: mapped 64.0 MiB of device memory at offset 128.0 MiB (device 0x154F17E00000 to 0x154F1BDFFFFF); mapped now 192.0 MiB
+STACK_ALLOC: 4100000 elements (15.6 MiB) at offset 130000000 (device 0x154F179FA480); used 139.6 MiB, mapped 192.0 MiB
+STACK_ALLOC:   this array crosses the chunk boundary at 128.0 MiB (two physical allocations)
+STACK: chunk of 64.0 MiB allocated; device free memory 64920.0 -> 64856.0 MiB
+STACK: mapped 64.0 MiB of device memory at offset 192.0 MiB (device 0x154F1BE00000 to 0x154F1FDFFFFF); mapped now 256.0 MiB
+STACK: chunk of 64.0 MiB allocated; device free memory 64856.0 -> 64792.0 MiB
+STACK: mapped 64.0 MiB of device memory at offset 256.0 MiB (device 0x154F1FE00000 to 0x154F23DFFFFF); mapped now 320.0 MiB
+STACK_ALLOC: 31000000 elements (118.3 MiB) at offset 146400000 (device 0x154F1899E300); used 257.9 MiB, mapped 320.0 MiB
+STACK_ALLOC:   this array crosses the chunk boundary at 256.0 MiB (two physical allocations)
+STACK_ALLOC: 6300000 elements (24.0 MiB) at offset 270400000 (device 0x154F1FFDFA00); used 281.9 MiB, mapped 320.0 MiB
+STACK_FREE: 6300000 elements; used 257.9 MiB, mapped 320.0 MiB (kept)
+STACK_FREE: 31000000 elements; used 139.6 MiB, mapped 320.0 MiB (kept)
+STACK_FREE: 4100000 elements; used 124.0 MiB, mapped 320.0 MiB (kept)
+STACK_FREE: 23500000 elements; used 34.3 MiB, mapped 320.0 MiB (kept)
+STACK_FREE: 9000000 elements; used .0 MiB, mapped 320.0 MiB (kept)
+=== 1. allocate A, B, C, R on the stack; fill A and B, C = 0
+STACK_ALLOC: 17200000 elements (65.6 MiB) at offset 0 (device 0x154F0FE00000); used 65.6 MiB, mapped 320.0 MiB
+STACK_ALLOC:   this array crosses the chunk boundary at 64.0 MiB (two physical allocations)
+STACK_ALLOC: 27600000 elements (105.3 MiB) at offset 68800000 (device 0x154F13F9CE00); used 170.9 MiB, mapped 320.0 MiB
+STACK_ALLOC:   this array crosses the chunk boundary at 128.0 MiB (two physical allocations)
+STACK_ALLOC: 12720000 elements (48.5 MiB) at offset 179200000 (device 0x154F1A8E6000); used 219.4 MiB, mapped 320.0 MiB
+STACK_ALLOC:   this array crosses the chunk boundary at 192.0 MiB (two physical allocations)
+STACK_ALLOC: 12720000 elements (48.5 MiB) at offset 230080000 (device 0x154F1D96BE00); used 267.9 MiB, mapped 320.0 MiB
+STACK_ALLOC:   this array crosses the chunk boundary at 256.0 MiB (two physical allocations)
+grouped SGEMM: 8 groups, M = 1000; group: K, N, chunks spanned by its blocks of A, B, C
+  group 1: K 2500, N 1800; A 1, B 1, C 1 chunk(s)
+  group 2: K 2400, N 1740; A 1, B 1, C 1 chunk(s)
+  group 3: K 2300, N 1680; A 1, B 1, C 1 chunk(s)
+  group 4: K 2200, N 1620; A 1, B 1, C 2 chunk(s)
+  group 5: K 2100, N 1560; A 1, B 2, C 1 chunk(s)
+  group 6: K 2000, N 1500; A 1, B 1, C 1 chunk(s)
+  group 7: K 1900, N 1440; A 1, B 1, C 1 chunk(s)
+  group 8: K 1800, N 1380; A 2, B 1, C 1 chunk(s)
+=== 2. capture the grouped SGEMM (hipBLAS) into a HIP graph
+device addresses of the first blocks: A 0x154F0FE00000, B 0x154F13F9CE00, C 0x154F1A8E6000
+graph captured: 8 node(s) for 8 SGEMMs
+CHECK after the capture (nothing run): rank 0 wrong values in C 0; all ranks: OK   
+=== 3. replay the graph twice, exchange C into R
+CHECK after 2 replays: rank 0 wrong values in C 0, in received buffer 0; all ranks: OK   
+=== 4. grow the stack: BIG, then R2
+STACK: chunk of 64.0 MiB allocated; device free memory 64744.0 -> 64680.0 MiB
+STACK: mapped 64.0 MiB of device memory at offset 320.0 MiB (device 0x154F23E00000 to 0x154F27DFFFFF); mapped now 384.0 MiB
+STACK: chunk of 64.0 MiB allocated; device free memory 64680.0 -> 64616.0 MiB
+STACK: mapped 64.0 MiB of device memory at offset 384.0 MiB (device 0x154F27E00000 to 0x154F2BDFFFFF); mapped now 448.0 MiB
+STACK: chunk of 64.0 MiB allocated; device free memory 64616.0 -> 64552.0 MiB
+STACK: mapped 64.0 MiB of device memory at offset 448.0 MiB (device 0x154F2BE00000 to 0x154F2FDFFFFF); mapped now 512.0 MiB
+STACK_ALLOC: 53000000 elements (202.2 MiB) at offset 280960000 (device 0x154F209F1C00); used 470.1 MiB, mapped 512.0 MiB
+STACK_ALLOC:   this array crosses the chunk boundary at 448.0 MiB (two physical allocations)
+STACK: chunk of 64.0 MiB allocated; device free memory 64552.0 -> 64488.0 MiB
+STACK: mapped 64.0 MiB of device memory at offset 512.0 MiB (device 0x154F2FE00000 to 0x154F33DFFFFF); mapped now 576.0 MiB
+STACK_ALLOC: 12720000 elements (48.5 MiB) at offset 492960000 (device 0x154F2D41F900); used 518.6 MiB, mapped 576.0 MiB
+STACK_ALLOC:   this array crosses the chunk boundary at 512.0 MiB (two physical allocations)
+=== 5. replay the same graph 3 times, exchange C into R2
+CHECK after 5 replays: rank 0 wrong values in C 0, in received buffer 0; all ranks: OK   
+=== 6. release
+STACK_FREE: 12720000 elements; used 470.1 MiB, mapped 576.0 MiB (kept)
+STACK_FREE: 53000000 elements; used 267.9 MiB, mapped 576.0 MiB (kept)
+STACK_FREE: 12720000 elements; used 219.4 MiB, mapped 576.0 MiB (kept)
+STACK_FREE: 12720000 elements; used 170.9 MiB, mapped 576.0 MiB (kept)
+STACK_FREE: 27600000 elements; used 65.6 MiB, mapped 576.0 MiB (kept)
+STACK_FREE: 17200000 elements; used .0 MiB, mapped 576.0 MiB (kept)
+STACK_FINAL: unmapped 64.0 MiB of device memory (device 0x154F0FE00000 to 0x154F13DFFFFF)
+STACK_FINAL: unmapped 64.0 MiB of device memory (device 0x154F13E00000 to 0x154F17DFFFFF)
+STACK_FINAL: unmapped 64.0 MiB of device memory (device 0x154F17E00000 to 0x154F1BDFFFFF)
+STACK_FINAL: unmapped 64.0 MiB of device memory (device 0x154F1BE00000 to 0x154F1FDFFFFF)
+STACK_FINAL: unmapped 64.0 MiB of device memory (device 0x154F1FE00000 to 0x154F23DFFFFF)
+STACK_FINAL: unmapped 64.0 MiB of device memory (device 0x154F23E00000 to 0x154F27DFFFFF)
+STACK_FINAL: unmapped 64.0 MiB of device memory (device 0x154F27E00000 to 0x154F2BDFFFFF)
+STACK_FINAL: unmapped 64.0 MiB of device memory (device 0x154F2BE00000 to 0x154F2FDFFFFF)
+STACK_FINAL: unmapped 64.0 MiB of device memory (device 0x154F2FE00000 to 0x154F33DFFFFF)
+STACK_FINAL: released 576.0 MiB of device memory and 16384.0 MiB of addresses
+DEMO DONE
+mpirun exit code (CHUNK = 64 MiB): 0

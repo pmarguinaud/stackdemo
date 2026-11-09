@@ -8,9 +8,10 @@
 #SBATCH --time=00:15:00
 #SBATCH --output=stackdemo_hip_%j.out
 # MI250 (electra018, gfx90a): builds the AMD version (AFAR 24.3.0 amdflang, OpenMP offload, HIP VMM)
-# and the HIP layout check, then runs the demonstrator on 2 GPUs (GCDs) of the node, twice:
+# and the HIP layout check, then runs the demonstrator (HIP graph of grouped hipBLAS SGEMMs) on
+# 2 GPUs (GCDs) of the node, twice:
 #   1. CHUNK = 1024 MiB: every array lies in one physical allocation;
-#   2. CHUNK = 64 MiB (as on NVIDIA): B, R and R2 cross chunk boundaries.
+#   2. CHUNK = 64 MiB (as on NVIDIA): A, B, C, R, R2 and some GEMM blocks cross chunk boundaries.
 # The partition has a single node, so the two MPI ranks share it: MPI moves GPU buffers through
 # UCX's rocm_ipc / rocm_copy transports, not through the network.
 # UCX: Open MPI uses UCX 1.22.0, which takes HIP VMM memory (hipMemCreate/hipMemMap) for host
@@ -46,7 +47,7 @@ set -x
 for C in 64 1024; do
   mpifort $F -DSTACK_CHUNK_MIB=$C -module-dir $B/c$C -c stack_mod_hip.F90 -o $B/c$C/stack_mod_hip.o || exit 1
   mpifort $F -module-dir $B/c$C -c stack_demo_hip.F90 -o $B/c$C/stack_demo_hip.o || exit 1
-  mpifort $F $B/c$C/stack_mod_hip.o $B/c$C/stack_demo_hip.o -L$ROCM_PATH/lib -lamdhip64 \
+  mpifort $F $B/c$C/stack_mod_hip.o $B/c$C/stack_demo_hip.o -L$ROCM_PATH/lib -lhipblas -lamdhip64 \
     -o $B/stack_demo_hip_c$C || exit 1
 done
 amdclang -D__HIP_PLATFORM_AMD__ -I$ROCM_PATH/include hip/hip_layout_check.c -o $B/layout_c || exit 1
@@ -61,7 +62,7 @@ if diff $B/layout_c.txt $B/layout_f.txt; then echo "LAYOUT CHECK: OK"; else echo
 
 for C in 1024 64; do
   echo "=== run with CHUNK = $C MiB"
-  timeout -k 10 300 mpirun -n 2 --bind-to none -x UCX_TLS -x LD_LIBRARY_PATH -x LD_PRELOAD=$PRE -x UCX_PROTO_INFO=y \
+  timeout -k 10 300 mpirun -n 2 --bind-to none -x UCX_TLS -x LD_LIBRARY_PATH -x LD_PRELOAD=$PRE \
     ./$B/stack_demo_hip_c$C
   echo "mpirun exit code (CHUNK = $C MiB): $?"
 done

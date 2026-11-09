@@ -139,30 +139,65 @@ CHECK after 5 replays: rank 0 wrong values in A 0, in received buffer 0; all ran
 DEMO DONE
 ```
 
-## AMD port (work in progress)
+## AMD port
 
 `stack_mod_hip.F90` and `stack_demo_hip.F90` are the AMD version, made by following
-`PORTING_AMD.md`. They use OpenMP target offload, the HIP VMM API and HIP graphs. The NVIDIA files
-are unchanged.
+`PORTING_AMD.md`. They use OpenMP target offload, the HIP VMM API, hipBLAS and HIP graphs. The
+NVIDIA files are unchanged.
 
 - **Stack.** `hipMemAddressReserve`, `hipMemCreate`, `hipMemMap` and `hipMemSetAccess` replace
   the CUDA driver calls. `omp_target_associate_ptr` on the host mirror replaces `acc_map_data`.
-  The kernels use `MAP (PRESENT, ALLOC: X)`; the exchanges use
-  `TARGET DATA USE_DEVICE_ADDR (S, RR)`. The device is the OpenMP default device, also made the
-  current HIP device. `-DSTACK_CHUNK_MIB=<n>` sets `CHUNK` (default 64).
+  The kernels use `MAP (PRESENT, ALLOC: X)`; device addresses come from
+  `TARGET DATA USE_DEVICE_ADDR`. The device is the OpenMP default device, also made the current
+  HIP device. `-DSTACK_CHUNK_MIB=<n>` sets `CHUNK` (default 64). `STACK_NCHUNKS (X)` returns the
+  number of chunks (physical allocations) spanned by a contiguous section `X` of a stack array.
 - **Layout check.** `hip/hip_layout_check.c` and `hip/hip_layout_check.F90` print the sizes,
   offsets and enum values of the HIP structures; `run_mi250.sh` diffs the two. In HIP,
   `allocFlags` is 4 bytes (no `reserved[4]`); the enum values are the same as in CUDA.
-- **Graph capture.** If the capture records no kernel, the demonstrator prints
-  `GRAPH NOT CAPTURED`. It then replays by launching the two OpenMP kernels again, so that the
-  stack and MPI parts are still checked.
+- **What the graph contains.** On NVIDIA the graph holds two OpenACC kernels. On AMD it holds a
+  grouped SGEMM, as ecTrans does for its Legendre transforms (`hicblas_gemm.hip.cpp`): kernels
+  generated from OpenMP directives cannot be captured into HIP graphs (LLVM's offload runtime
+  launches them outside HIP; reproducer in `~/rocm-bugs/omp-hip-graph-capture`), while hipBLAS
+  calls can.
+
+### The AMD demonstrator (`stack_demo_hip.F90`)
+
+Grouped GEMM, with the conventions of ecTrans: 8 groups, a fixed number of rows `M = 1000` (the
+fields), `K` and `N` varying with the group (2500 to 1800 and 1800 to 1380). For group `g`,
+`C_g (M, N_g) = A_g (M, K_g) * B_g (K_g, N_g) + C_g`. The blocks of all the groups are stored one
+after the other, column-major, in three arrays of the stack, `A`, `B` and `C`. One
+`hipblasSgemm` per group (`alpha = 1`, `beta = 1`) is called through `BIND (C)` interfaces.
+
+0. **Warm-up**, as on NVIDIA: the stack maps 5 chunks (320 MiB), which it keeps.
+1. **Allocation.** `A` (65.6 MiB), `B` (105.3 MiB), `C` and `R` (48.5 MiB each) in memory
+   already mapped. With 64 MiB chunks, each crosses a chunk boundary, and so do three of the
+   GEMM blocks: `A` of group 8, `B` of group 5, `C` of group 4. Each of these GEMMs reads or writes
+   across two physical allocations. `A` and `B` are filled by OpenMP kernels; `C = 0`.
+2. **Capture.** The 8 SGEMMs are recorded on a HIP stream (`hipblasSetStream`, capture mode
+   global, as in ecTrans) into one graph, instantiated once. The calls are made inside
+   `TARGET DATA USE_DEVICE_ADDR (A, B, C)`, where `C_LOC (A (offset + 1))` is the device address
+   of a block. `C` is checked to be still 0:
+   nothing ran during the capture.
+3. **Replay and exchange.** The graph is replayed twice. With `beta = 1`, each replay adds
+   `A_g * B_g` to `C_g`. `C` is sent to the other rank, which receives it in `R`
+   (`MPI_Sendrecv` on device addresses).
+4. **Growth.** A 202 MiB array is allocated, so the stack maps new chunks; then `R2`, crossing
+   the 512 MiB boundary.
+5. **Replay after growth.** The same graph is replayed 3 more times, without capturing it again;
+   `C` is exchanged into `R2`.
+6. **Release.**
+
+The values are small integers, so single-precision results are exact. `A_g` is rank 1,
+`A_g (i, k) = f (i) g_g (k)`, and `B_g` depends on the rank. So the expected
+`C_g (i, j) = nrep f (i) h_g (j)` is cheap to compute on the host, for this rank (`C`) and for
+the peer (`R`, `R2`). Every element of `C` and of the received buffer is checked.
 
 ### Results on MI250
 
 System: a cluster with one node per GPU partition. The runs used partition `MI250`, node
 `electra018` (gfx90a). The two ranks run on two GCDs of the same node, so MPI goes through UCX's
 `rocm_ipc`/`rocm_copy` transports, not the network. Toolchain: AFAR 24.3.0 `amdflang`
-(flang 24.0.0git, OpenMP offload), its HIP runtime, Open MPI 5.0.11
+(flang 24.0.0git, OpenMP offload), its HIP runtime and hipBLAS, Open MPI 5.0.11
 (module `openmpi/afar-24.3.0/5.0.11`), `UCX_TLS=self,sm,rocm`.
 
 UCX: the UCX of the module (1.22.0), or a UCX built from master `72895c480` plus the four draft
@@ -177,31 +212,38 @@ common base. The only conflict there was the list of `AC_CHECK_FUNCS` in `config
 resolved by taking both lists. The build used the configure options of UCX 1.22.0 (`ucx_info -b`).
 It is installed in `~/ucx-vmm/install` (source in `~/ucx-vmm/src`, branch `vmm-series`).
 
-| Test | UCX 1.22.0 (job 8853) | UCX master + #12137–#12140 (jobs 8855, 8856) |
+Current demonstrator (grouped SGEMM graph), patched UCX, job 8881 (`stackdemo_hip_8881.out`):
+
+| Test | CHUNK 1024 MiB (no array crosses a chunk) | CHUNK 64 MiB (A, B, C, R, R2 and 3 GEMM blocks cross chunks) |
 |---|---|---|
 | HIP struct layout, C vs Fortran | OK | OK |
-| Stack: VMM reserve, map on demand, growth; `omp_target_associate_ptr` of 16 GiB; OpenMP kernels on the stack | OK | OK |
-| HIP graph capture of OpenMP `NOWAIT` kernels | **fails**: 0 nodes | **fails**: 0 nodes |
-| `MPI_Sendrecv` of device addresses, CHUNK 1024 MiB (no array crosses a chunk) | **segfault** in UCX | OK (`CHECK ... all ranks: OK`, `DEMO DONE`) |
-| `MPI_Sendrecv` of device addresses, CHUNK 64 MiB (B, R, R2 cross chunks) | **segfault** in UCX | OK (`CHECK ... all ranks: OK`, `DEMO DONE`) |
+| Graph capture of 8 `hipblasSgemm` | OK: 8 nodes; nothing run during capture | OK: 8 nodes; nothing run during capture |
+| 2 replays, then `MPI_Sendrecv` of `C` into `R` | OK | OK |
+| Stack growth, 3 more replays of the same graph, `MPI_Sendrecv` into `R2` | OK | OK |
+| End | `DEMO DONE`, exit code 0 | `DEMO DONE`, exit code 0 |
 
-- **Graph capture.** LLVM's OpenMP offload runtime launches kernels on HSA queues, not on HIP
-  streams, so a HIP stream capture sees none of them. `!$OMP INTEROP INIT (TARGETSYNC: …)`
-  returns no interop object for AMDGPU (`omp_get_interop_int` on it segfaults), so there is no
-  OpenMP way to get a stream the kernels would use. The checks above therefore come from the
-  fallback (the two OpenMP kernels are launched again at each "replay"). They test the stack
-  and MPI, not graphs.
-- **MPI with UCX 1.22.0.** `Segmentation fault, Invalid permissions` at B's device address, in
-  `ucs_x86_nt_buffer_transfer` ← `uct_mm_ep_am_bcopy` ← `ucp_proto_rndv_send_start`. UCX takes
-  VMM memory for host memory and copies it with the CPU, even when each array lies in one
-  physical allocation.
+Earlier version (graph of two OpenMP kernels), jobs 8853 and 8856:
+
+| Test | UCX 1.22.0 (job 8853) | UCX master + #12137–#12140 (job 8856) |
+|---|---|---|
+| HIP graph capture of OpenMP `NOWAIT` kernels | **fails**: 0 nodes | **fails**: 0 nodes |
+| `MPI_Sendrecv` of device addresses, CHUNK 1024 and 64 MiB | **segfault** in UCX | OK |
+
+- **OpenMP kernels in graphs.** LLVM's OpenMP offload runtime launches kernels on HSA queues,
+  not on HIP streams, so a HIP stream capture sees none of them. `!$OMP INTEROP INIT
+  (TARGETSYNC: …)` returns no interop object for AMDGPU. This is why the graph now holds hipBLAS
+  calls.
+- **MPI with UCX 1.22.0.** `Segmentation fault, Invalid permissions` at the device address of the
+  buffer, in `ucs_x86_nt_buffer_transfer` ← `uct_mm_ep_am_bcopy` ← `ucp_proto_rndv_send_start`.
+  UCX takes VMM memory for host memory and copies it with the CPU, even when each array lies in
+  one physical allocation.
 - **MPI with the patched UCX.** `UCX_PROTO_INFO=y` (job 8856) shows the buffers detected as
-  `rocm/GPU0`, `rocm/GPU1`. Messages of 787 bytes and more (here, the 61 MiB `B`) use
+  `rocm/GPU0`, `rocm/GPU1`. Large messages use
   `rendezvous zero-copy read from remote | rocm_ipc/rocm_ipc`. So `rocm_ipc` maps the peer's
   range, spanning two physical allocations, and the received values are correct.
 - **Not tested here:** transfers between nodes (no partition has two nodes), so neither RDMA
   registration (`ibv_reg_dmabuf_mr`) of a range that spans two allocations nor the network
-  path.
+  path; DGEMM (the stack handles default `REAL` only).
 
 Build and run: `sbatch run_mi250.sh` (output in `stackdemo_hip_<jobid>.out`).
 
@@ -213,8 +255,9 @@ Build and run: `sbatch run_mi250.sh` (output in `stackdemo_hip_<jobid>.out`).
 | `stack_demo.F90` | the demonstrator (2 MPI ranks) |
 | `run_ag.sh` | build and run on ECMWF's GH200 system |
 | `stackdemo_50074722.out` | output of a run on two GH200 nodes |
-| `stack_mod_hip.F90`, `stack_demo_hip.F90` | AMD version (OpenMP offload, HIP VMM, HIP graphs) |
+| `stack_mod_hip.F90`, `stack_demo_hip.F90` | AMD version (OpenMP offload, HIP VMM, HIP graph of grouped hipBLAS SGEMMs) |
 | `hip/hip_layout_check.{c,F90}` | layout check of the HIP structures |
 | `run_mi250.sh` | build and run on the MI250 node (AFAR 24.3.0, Open MPI 5.0.11, patched UCX preloaded) |
-| `stackdemo_hip_8853.out` | MI250 run with UCX 1.22.0 (MPI fails) |
-| `stackdemo_hip_8856.out` | MI250 run with the patched UCX (all checks OK; `UCX_PROTO_INFO=y`) |
+| `stackdemo_hip_8853.out` | MI250 run with UCX 1.22.0, earlier OpenMP-kernel version (MPI fails) |
+| `stackdemo_hip_8856.out` | MI250 run with the patched UCX, earlier OpenMP-kernel version (`UCX_PROTO_INFO=y`) |
+| `stackdemo_hip_8881.out` | MI250 run of the grouped SGEMM graph, patched UCX (all checks OK) |
